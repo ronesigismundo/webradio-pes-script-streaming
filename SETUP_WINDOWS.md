@@ -1,21 +1,25 @@
 # Instalação no Windows
 
-Este guia prepara o computador da transmissão para colocar a live no ar na Página
-**Webradio PES de Cristo** sem clicar em "Transmitir ao vivo" no Facebook.
+Este guia instala no computador da transmissão o script que coloca os terços no ar às 15h e
+às 18h e inicia lives no Facebook sem clicar em "Transmitir ao vivo".
 
-> **Estado atual:** já é possível configurar o acesso e testar a live. O script do OBS,
-> que vai iniciar os terços às 15h e às 18h, ainda não foi criado.
+**Nada muda no OBS nem no Aitum.** A transmissão principal continua sendo o Facebook com a
+chave fixa, e as saídas do YouTube continuam como estão. O script troca o destino da
+principal só durante um terço ou uma live manual e devolve o original no fim.
 
 ## O que você precisa
 
-- Windows com OBS Studio e o plugin Aitum Multistream.
+- Windows com OBS Studio 32.0.1 (ou 30 em diante) e o plugin Aitum Multistream.
 - A pasta deste projeto.
 - O arquivo de configuração já pronto **ou** acesso ao portfólio **PES-Pascom** na Meta.
+- As chaves do YouTube dos dois terços, que já estão no Aitum.
+- Os vídeos gravados, organizados como no [README](README.md#vídeos).
 
 ## 1. Instalar o Python
 
-1. Baixe o instalador de 64 bits em <https://www.python.org/downloads/windows/>.
-   O projeto foi testado com a versão 3.12.
+1. Baixe o instalador de 64 bits do **Python 3.12** em
+   <https://www.python.org/downloads/release/python-31210/> ("Windows installer (64-bit)").
+   O OBS 32.0.1 carrega no máximo o Python 3.12: versões mais novas não funcionam no script.
 2. Na primeira tela, marque **Add python.exe to PATH** e clique em **Install Now**.
 3. Abra o **PowerShell** pelo menu Iniciar e confira:
 
@@ -23,7 +27,7 @@ Este guia prepara o computador da transmissão para colocar a live no ar na Pág
    python --version
    ```
 
-   Deve aparecer `Python 3.12` ou outra versão 3. Se abrir a Microsoft Store, veja
+   Deve aparecer `Python 3.12`. Se abrir a Microsoft Store, veja
    [Problemas comuns](#problemas-comuns).
 
 ## 2. Copiar o projeto
@@ -35,7 +39,8 @@ cd C:\pascom-streaming
 dir
 ```
 
-A lista deve mostrar `configurar_facebook.py` e `facebook_api.py`.
+A lista deve mostrar `tercos_obs.py`, `obs_saidas.py`, `rodizio.py`, `live_facebook.py`,
+`facebook_api.py`, `configurar_facebook.py` e a pasta `textos`.
 
 ## 3. Configurar o acesso ao Facebook
 
@@ -87,35 +92,95 @@ O resultado esperado é `Página "Webradio PES de Cristo" configurada em ...`.
 > e-mail nem o coloque em pasta compartilhada. Se ele vazar, use **Anular tokens** no
 > `obs-tercos` e gere outro.
 
-## 4. Testar a live
+## 4. Instalar o script no OBS
 
-**O teste publica uma live de verdade**, também nas Páginas do post cruzado. Escolha um horário longe das 15h e das 18h.
+### Ligar o Python
 
-Antes de começar:
+1. No OBS, abra **Ferramentas > Scripts > Configurações do Python**.
+2. Escolha a pasta do Python 3.12, a que contém `python312.dll`. Em geral é
+   `C:\Users\SEU_USUARIO\AppData\Local\Programs\Python\Python312`.
+3. Deve aparecer a versão 3.12 carregada.
 
-- Anote o servidor e a chave do Facebook que estão no Aitum.
-- Deixe uma imagem neutra no OBS.
-- Lembre que o YouTube também entra no ar se for a transmissão principal do OBS.
-- Combine com alguém que não tenha função no app Terços PES para assistir.
+### Preparar a cena
 
-Passos:
+1. Crie uma cena para os terços (ex.: `Terço`).
+2. Adicione a ela uma **Fonte de mídia** (não use a fonte VLC), usada só pelo script.
+3. Ajuste o tamanho do vídeo e confira se o áudio dela aparece no mixer e vai para a
+   transmissão.
 
-1. Rode o comando e digite `PUBLICAR`:
+### Carregar e preencher
 
-   ```powershell
-   python configurar_facebook.py testar
-   ```
+1. Em **Ferramentas > Scripts**, clique em **+** e escolha `C:\pascom-streaming\tercos_obs.py`.
+2. Escolha a **Pasta dos vídeos**, a **Cena do terço** e a **Fonte de mídia**.
+3. No Aitum, abra as saídas **Terço da Misericórdia** e **Terço Mariano**, copie cada chave e
+   cole no campo correspondente do painel. Não altere nem apague as saídas.
+4. Preencha o título e a descrição da live manual.
+5. Clique em **Testar conexão com o Facebook** e confira o **Log de script**.
+6. Se quiser um atalho, abra **Configurações > Atalhos** e defina a tecla de
+   **Iniciar live no Facebook sem clique**.
+7. Só depois do teste abaixo, marque **Ativar agendador dos terços**.
 
-2. Copie o **servidor** e a **chave** exibidos para a saída do Facebook no Aitum.
-3. Inicie a transmissão no OBS e depois a saída do Facebook.
-   **Não clique em nada no Facebook.**
-4. Espere uns 30 segundos e tecle **Enter**. O programa mostra o status, o link
-   e o resultado do post cruzado.
-5. Envie o link à pessoa combinada e confirme se ela consegue assistir.
-6. Tecle **Enter** para encerrar e responda `s` se quiser apagar o vídeo.
-7. Pare a transmissão no OBS e **restaure o servidor e a chave antigos no Aitum**.
+O servidor usado para o YouTube é o principal com RTMPS
+(`rtmps://a.rtmps.youtube.com:443/live2`). Se uma saída do Aitum usar outro tipo de chave ou
+de servidor, teste antes.
 
-O teste deu certo se a live entrou no ar sem clique **e** a outra pessoa conseguiu assistir.
+> **Segurança:** as chaves do YouTube ficam gravadas nas configurações da **coleção de cenas**
+> do OBS. O campo apenas esconde o texto na tela. Não compartilhe a coleção exportada nem os
+> arquivos dela.
+
+### Ajustar o keyframe
+
+A live manual usa um endereço personalizado, e nesse caso o OBS não impõe o intervalo de
+keyframe de 2 segundos que o Facebook recomenda. Em **Configurações > Saída**, modo
+**Avançado**, aba **Transmissão**, defina **Intervalo de keyframe: 2 s** e use vídeo H.264 e
+áudio AAC. Se hoje o modo é **Simples**, anote a taxa de bits e o codificador antes de mudar.
+
+### Primeiro teste
+
+Publica de verdade, no YouTube e no Facebook. Combine o horário e faça o teste bem longe das
+15h e das 18h.
+
+1. Coloque um vídeo curto na pasta `misericordia`, com o nome `000-teste.mp4`. Outro nome
+   pode não ser o escolhido.
+2. Reabra a janela de Scripts e confira se **Próximo Terço da Misericórdia** mostra
+   `misericordia/000-teste.mp4`.
+3. Ative o agendador e mude o horário da Misericórdia para dali a 2 minutos, com dois
+   dígitos em cada parte (ex.: `10:05`). O horário é aceito 5 segundos após a última tecla.
+4. Não toque em nada. Confira o YouTube, o Facebook, o fim automático e, no OBS, se
+   **Configurações > Transmissão** voltou ao Facebook com a chave de antes.
+5. Restaure o horário `15:00` e apague o `000-teste.mp4`. O Windows pode recusar a exclusão
+   enquanto o OBS estiver com o arquivo aberto; nesse caso, feche o OBS e apague.
+
+O teste só não interfere no terço das 15h se terminar antes das 15h. A anotação dele no
+histórico pode ficar: não altera a ordem das outras gravações da Misericórdia.
+
+## 5. Uso no dia a dia
+
+**Terços:** deixe o OBS aberto e o computador ligado, sem suspender. **Não ligue no Aitum a
+saída do YouTube daquele terço**, pois o script já envia para a mesma chave. Às 15h e às 18h
+as saídas do Aitum ligadas em uma live anterior devem estar paradas.
+
+**Lives manuais (missas):**
+
+1. Clique em **Iniciar live no Facebook sem clique** (no painel do script) ou use o atalho.
+2. Espere a transmissão principal entrar no ar.
+3. Ligue no Aitum a saída do YouTube desejada, como hoje.
+4. Ao terminar, pare a transmissão no OBS **e** a saída no Aitum. O script encerra a live.
+
+**Plano B:** se o log disser que a live não foi criada, use o **Iniciar transmissão** normal e
+clique em **Transmitir ao vivo** no Facebook, como antes.
+
+**Desativar o script:** desmarque o agendador ou remova o script na janela de Scripts. Não há
+nada para restaurar no OBS nem no Aitum. Ao remover ou recarregar o script durante uma
+transmissão iniciada por ele, ela é encerrada. Nesse momento o OBS pode ficar
+congelado por alguns segundos.
+
+Se o OBS fechar de forma inesperada durante um terço, a troca não fica gravada: ao reabrir, a
+transmissão principal volta a ser a original. Não abra **Configurações > Transmissão** nem
+salve ajustes dessa aba enquanto um terço ou uma live manual estiver começando ou no ar: o
+destino temporário ficaria gravado no lugar do Facebook com chave fixa.
+
+Depois de atualizar os arquivos do projeto, feche e abra o OBS.
 
 ## Problemas comuns
 
@@ -132,3 +197,10 @@ O teste deu certo se a live entrou no ar sem clique **e** a outra pessoa consegu
 | Só quem tem função no app vê a live | O app pode estar em modo de desenvolvimento e precisar ser publicado |
 | `Post cruzado NÃO encontrado` | Confira na outra Página. Se não estiver lá, verifique o vínculo de post cruzado entre as Páginas e o acesso do `obs-tercos` |
 | `Não consegui encerrar a live` | Encerre pela própria Página no Facebook |
+| Configurações do Python não carregam | Instale o Python 3.12 de 64 bits e escolha a pasta que contém `python312.dll` |
+| `falta a chave do YouTube` | Preencha a chave daquele terço no painel |
+| `o vídeo ... não tocou` | Abra o arquivo no computador e confira se a fonte de mídia está na cena do terço |
+| `a transmissão para o YouTube não iniciou` | Confira a chave do terço e a internet; feche a mensagem de erro do OBS |
+| O OBS pede para configurar uma transmissão do YouTube | Há uma conta do YouTube conectada ao OBS. Desconecte em **Configurações > Transmissão** e use chaves |
+| Imagem dobrada ou YouTube recusando o terço | Pare a saída daquele terço no Aitum |
+| `Falha interna` | Guarde o log do OBS (**Ajuda > Arquivos de log**) e peça suporte |

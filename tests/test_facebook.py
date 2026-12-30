@@ -45,6 +45,24 @@ class TesteApi(unittest.TestCase):
         self.assertEqual(ctx.exception.codigo, 190)
         self.assertNotIn("segredo", str(ctx.exception))
 
+    def test_erro_da_meta_que_repete_segredos_e_ocultado(self):
+        casos = (
+            (lambda: fb.requisitar("GET", "debug_token", "TOKEN-APP", input_token="TOKEN-DADO"),
+             ("TOKEN-APP", "TOKEN-DADO")),
+            (lambda: fb.trocar_por_token_longo("1", "SEGREDO-APP", "TOKEN-CURTO"),
+             ("SEGREDO-APP", "TOKEN-CURTO")),
+        )
+        for chamada, segredos in casos:
+            detalhe = {"error": {"message": "invalid " + " ".join(segredos), "code": 190}}
+            erro = urllib.error.HTTPError("https://x", 400, "", {},
+                                          io.BytesIO(json.dumps(detalhe).encode()))
+            with patch("urllib.request.urlopen", side_effect=erro), \
+                    self.assertRaises(fb.ErroFacebook) as ctx:
+                chamada()
+            self.assertEqual(str(ctx.exception).count("***"), 2)
+            for segredo in segredos:
+                self.assertNotIn(segredo, str(ctx.exception))
+
     def test_falhas_de_rede(self):
         for falha in (urllib.error.URLError("sem rede"), TimeoutError("tempo")):
             with patch("urllib.request.urlopen", side_effect=falha), self.assertRaises(fb.ErroFacebook):
@@ -61,6 +79,24 @@ class TesteApi(unittest.TestCase):
                 fb.carregar_config()
             fb.salvar_config(CONFIG)
             self.assertEqual(fb.carregar_config(), CONFIG)
+
+
+class TestePostCruzado(unittest.TestCase):
+    def test_repete_sem_post_cruzado_se_a_meta_recusar(self):
+        for codigo in (100, 200):
+            respostas = [fb.ErroFacebook("recusado", codigo), LIVE]
+            with patch.object(fb, "criar_live", side_effect=respostas) as criar:
+                live, aviso = fb.criar_live_tolerante("1", "t", "T", "D", ["2"])
+            self.assertEqual(live, LIVE)
+            self.assertIn("Post cruzado", aviso)
+            self.assertEqual(criar.call_args.args, ("1", "t", "T", "D"))
+
+    def test_nao_repete_apos_falha_de_rede_ou_token(self):
+        for codigo in (None, 190):
+            with patch.object(fb, "criar_live", side_effect=fb.ErroFacebook("x", codigo)) as criar, \
+                    self.assertRaises(fb.ErroFacebook):
+                fb.criar_live_tolerante("1", "t", "T", "D", ["2"])
+            criar.assert_called_once()
 
 
 @patch("builtins.print")
