@@ -6,11 +6,12 @@ Exemplo:
     'luminosos'
 """
 import json
-import os
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
+
+import trava
 
 MISERICORDIA = "misericordia"
 MARIANO = "mariano"
@@ -18,6 +19,8 @@ TERCOS = (MISERICORDIA, MARIANO)
 
 # Índices de date.weekday(): segunda é 0.
 MISTERIOS = ("gozosos", "dolorosos", "gloriosos", "luminosos", "dolorosos", "gozosos", "gloriosos")
+NOMES = {MISERICORDIA: "Terço da Misericórdia", MARIANO: "Terço Mariano"}
+HORARIOS_PADRAO = {MISERICORDIA: "15:00", MARIANO: "18:00"}
 EXTENSOES = {".mp4", ".mkv", ".mov", ".m4v", ".flv", ".ts", ".avi", ".webm"}
 TOLERANCIA = timedelta(minutes=10)
 
@@ -54,7 +57,7 @@ class Historico:
         self.usos = {}
         self.ultimos = {}
         try:
-            dados = json.loads(self.arquivo.read_text(encoding="utf-8"))
+            dados = json.loads(trava.ler_texto(self.arquivo))
             usos = {str(k): str(v) for k, v in dados["usos"].items()}
             ultimos = {}
             for terco, registro in dados["ultimos"].items():
@@ -70,23 +73,24 @@ class Historico:
         registro = self.ultimos.get(terco)
         return datetime.fromisoformat(registro["quando"]) if registro else None
 
-    def registrar(self, video, quando):
-        """Anota a exibição e grava o arquivo de forma atômica."""
+    def anotar(self, video, quando):
+        """Anota a exibição só na memória, para simular o rodízio."""
         momento = quando.isoformat(timespec="seconds")
         self.usos[video.relativo] = momento
         self.ultimos[video.terco] = {"pessoa": video.pessoa, "quando": momento}
+
+    def registrar(self, video, quando):
+        """Anota a exibição e grava o arquivo de forma atômica."""
+        self.anotar(video, quando)
         self.arquivo.parent.mkdir(parents=True, exist_ok=True)
         temporario = self.arquivo.with_suffix(".tmp")
         temporario.write_text(json.dumps({"usos": self.usos, "ultimos": self.ultimos},
                                          ensure_ascii=False, indent=2), encoding="utf-8")
-        os.replace(temporario, self.arquivo)
+        trava.substituir(temporario, self.arquivo)
 
 
-def escolher_video(pasta_videos, terco, dia, historico):
-    """Escolhe a gravação usada há mais tempo, sem alterar o histórico.
-
-    Evita quem apareceu na última exibição do mesmo terço, se houver outra pessoa.
-    """
+def listar_videos(pasta_videos, terco, dia):
+    """Gravações da pasta do terço naquele dia (no Mariano, a do mistério), em ordem de nome."""
     if not str(pasta_videos).strip():
         raise ErroRodizio("A pasta dos vídeos não foi escolhida no painel")
     misterio = misterio_do_dia(dia) if terco == MARIANO else ""
@@ -100,6 +104,15 @@ def escolher_video(pasta_videos, terco, dia, historico):
         raise ErroRodizio(f"Não consegui abrir a pasta de vídeos {pasta}") from None
     if not videos:
         raise ErroRodizio(f"Nenhum vídeo na pasta {pasta}")
+    return sorted(videos, key=lambda v: v.relativo.casefold())
+
+
+def escolher_video(pasta_videos, terco, dia, historico):
+    """Escolhe a gravação usada há mais tempo, sem alterar o histórico.
+
+    Evita quem apareceu na última exibição do mesmo terço, se houver outra pessoa.
+    """
+    videos = listar_videos(pasta_videos, terco, dia)
     anterior = historico.ultimos.get(terco, {}).get("pessoa", "").casefold()
     candidatos = [v for v in videos if v.pessoa.casefold() != anterior] or videos
     # Texto ISO ordena por data; a string vazia coloca os nunca usados na frente.
@@ -145,3 +158,15 @@ def preencher(modelo, dia: date, misterio="", pessoa=""):
     return (modelo.replace("{data}", dia.strftime("%d/%m/%Y"))
             .replace("{misterio}", misterio.capitalize())
             .replace("{pessoa}", pessoa))
+
+
+def ler_textos(pasta_textos, terco, video, dia, avisar):
+    """Título (1ª linha) e descrição do terço; um arquivo ausente não impede a live."""
+    try:
+        texto = (Path(pasta_textos) / f"{terco}.txt").read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        avisar(f"Não consegui ler textos/{terco}.txt; usando um título simples")
+        texto = NOMES[terco] + " - {data}"
+    titulo, _, descricao = texto.strip().partition("\n")
+    return tuple(preencher(parte.strip(), dia, video.misterio, video.pessoa)
+                 for parte in (titulo, descricao))

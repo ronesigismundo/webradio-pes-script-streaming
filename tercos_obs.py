@@ -29,8 +29,8 @@ import rodizio
 from live_facebook import LiveFacebook, descrever
 
 PASTA_TEXTOS = Path(__file__).resolve().parent / "textos"
-NOMES = {rodizio.MISERICORDIA: "Terço da Misericórdia", rodizio.MARIANO: "Terço Mariano"}
-HORARIOS_PADRAO = {rodizio.MISERICORDIA: "15:00", rodizio.MARIANO: "18:00"}
+NOMES = rodizio.NOMES
+HORARIOS_PADRAO = rodizio.HORARIOS_PADRAO
 # Mesmo tipo e servidor do serviço nativo, para manter os ajustes recomendados do encoder.
 SERVICO_YOUTUBE = {"service": "YouTube - RTMPS", "server": "rtmps://a.rtmps.youtube.com:443/live2"}
 
@@ -80,15 +80,7 @@ def avisar(mensagem):
 
 
 def ler_textos(terco, video, dia):
-    """Título (1ª linha) e descrição do terço; um arquivo ausente não impede a live."""
-    try:
-        texto = (PASTA_TEXTOS / f"{terco}.txt").read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeError):
-        avisar(f"Não consegui ler textos/{terco}.txt; usando um título simples")
-        texto = NOMES[terco] + " - {data}"
-    titulo, _, descricao = texto.strip().partition("\n")
-    return tuple(rodizio.preencher(parte.strip(), dia, video.misterio, video.pessoa)
-                 for parte in (titulo, descricao))
+    return rodizio.ler_textos(PASTA_TEXTOS, terco, video, dia, avisar)
 
 
 class Controlador:

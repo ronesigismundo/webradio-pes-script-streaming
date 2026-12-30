@@ -1,5 +1,10 @@
 # Terços automáticos no YouTube e no Facebook
 
+**Para agendar e transmitir os terços gravados sem OBS**, use o programa próprio:
+[AGENDADOR_WINDOWS.md](AGENDADOR_WINDOWS.md). Com ele em uso, mantenha **desligado** o
+agendador do script do OBS, para não transmitir em dobro. O texto abaixo trata do script do
+OBS, usado nas lives manuais.
+
 Script para o OBS (30 ou mais novo, pensado para o 32.0.1) no Windows:
 
 | Situação | O que acontece |
@@ -19,6 +24,10 @@ no fim. A instalação está em [SETUP_WINDOWS.md](SETUP_WINDOWS.md).
 | `live_facebook.py` | Criação e encerramento da live em segundo plano (sem OBS) |
 | `facebook_api.py` | Chamadas à API da Meta |
 | `configurar_facebook.py` | Token, escolha da Página e teste da API |
+| `Agendador.pyw`, `painel.py` | Agendador de Terços ao Vivo: abertura e tela |
+| `agenda.py`, `transmissor.py`, `transmissao.py`, `preparo.py` | Agenda, disparo, envio e conversão |
+| `midia.py`, `processos.py` | Comandos e execução do ffmpeg |
+| `configuracao.py`, `registro.py`, `trava.py`, `caminhos.py` | Configuração, log, travas e caminhos |
 | `textos/` | Título (1ª linha) e descrição de cada terço, com `{data}`, `{misterio}` e `{pessoa}` |
 
 ## 1. Criar o app na Meta
@@ -122,4 +131,4 @@ Formatos: mp4, mkv, mov, m4v, flv, ts, avi e webm.
 
     python -m unittest discover tests
 
-Os testes usam um `obspython` falso e não acessam a rede.
+Os testes usam um `obspython` e um ffmpeg falsos e não acessam a rede.

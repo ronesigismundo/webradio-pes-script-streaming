@@ -1,24 +1,36 @@
 """Cliente mínimo da Live Video API da Meta, só com a biblioteca padrão."""
+import errno
 import json
 import os
+import socket
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import trava
+
 URL_BASE = "https://graph.facebook.com/v27.0"
 TEMPO_LIMITE = 20
 # Parâmetro inválido (100) e falta de permissão (200).
 CODIGOS_POST_CRUZADO = {100, 200}
+# Falhas ao conectar: o pedido certamente não saiu. 10051 e 10065 são do Windows.
+REDE_INACESSIVEL = {errno.ENETUNREACH, errno.EHOSTUNREACH, 10051, 10065}
 PARAMETROS_SECRETOS = ("client_secret", "fb_exchange_token", "input_token", "access_token")
 
 
 class ErroFacebook(Exception):
-    """Falha ao falar com a API. A mensagem nunca contém tokens."""
+    """Falha ao falar com a API. A mensagem nunca contém tokens.
 
-    def __init__(self, mensagem, codigo=None):
+    `nao_enviado`: o pedido não chegou à Meta, pode ser repetido. `incerto`: não se sabe se a
+    Meta o executou (sem resposta ou resposta inútil).
+    """
+
+    def __init__(self, mensagem, codigo=None, *, nao_enviado=False, incerto=False):
         super().__init__(mensagem)
         self.codigo = codigo
+        self.nao_enviado = nao_enviado
+        self.incerto = incerto
 
 
 def caminho_config():
@@ -26,23 +38,38 @@ def caminho_config():
     return Path(base) / "pascom-streaming" / "config.json"
 
 
+def _ler_config(arquivo):
+    try:
+        config = json.loads(trava.ler_texto(arquivo))
+        if not isinstance(config, dict):
+            raise ValueError
+    except ValueError:
+        raise ErroFacebook(f"Configuração inválida em {arquivo}") from None
+    return config
+
+
 def carregar_config():
     try:
-        return json.loads(caminho_config().read_text(encoding="utf-8"))
+        return _ler_config(caminho_config())
     except FileNotFoundError:
         raise ErroFacebook("Configuração não encontrada. Rode: configurar_facebook.py configurar") from None
-    except ValueError:
-        raise ErroFacebook(f"Configuração inválida em {caminho_config()}") from None
 
 
 def salvar_config(config):
+    """Grava as chaves informadas e preserva as demais, mesmo com vários processos."""
     destino = caminho_config()
     destino.parent.mkdir(parents=True, exist_ok=True)
-    temporario = destino.with_suffix(".tmp")
-    descritor = os.open(temporario, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descritor, "w", encoding="utf-8") as arquivo:
-        json.dump(config, arquivo, ensure_ascii=False, indent=2)
-    os.replace(temporario, destino)
+    with trava.Trava(destino.with_suffix(".lock"), esperar=10):
+        try:
+            atual = _ler_config(destino)
+        except FileNotFoundError:
+            atual = {}
+        atual.update(config)
+        temporario = destino.with_suffix(".tmp")
+        descritor = os.open(temporario, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descritor, "w", encoding="utf-8") as arquivo:
+            json.dump(atual, arquivo, ensure_ascii=False, indent=2)
+        trava.substituir(temporario, destino)
     return destino
 
 
@@ -52,6 +79,11 @@ def _ocultar(texto, segredos):
         if segredo:
             texto = texto.replace(segredo, "***")
     return texto
+
+
+def _nao_enviado(motivo):
+    return (isinstance(motivo, (socket.gaierror, ConnectionRefusedError))
+            or getattr(motivo, "errno", None) in REDE_INACESSIVEL)
 
 
 def requisitar(metodo, caminho, token=None, *, limite=TEMPO_LIMITE, **parametros):
@@ -76,12 +108,15 @@ def requisitar(metodo, caminho, token=None, *, limite=TEMPO_LIMITE, **parametros
         except (ValueError, KeyError, TypeError, AttributeError):
             mensagem, codigo = "resposta sem detalhes", None
         mensagem = _ocultar(str(mensagem), segredos)
-        raise ErroFacebook(f"Meta recusou (HTTP {erro.code}, código {codigo}): {mensagem}", codigo) from None
+        raise ErroFacebook(f"Meta recusou (HTTP {erro.code}, código {codigo}): {mensagem}", codigo,
+                           incerto=erro.code >= 500) from None
     except OSError as erro:
-        motivo = _ocultar(str(getattr(erro, "reason", erro)), segredos)
-        raise ErroFacebook(f"Sem conexão com a Meta: {motivo}") from None
+        causa = getattr(erro, "reason", erro)
+        nao_enviado = _nao_enviado(causa)
+        raise ErroFacebook(f"Sem conexão com a Meta: {_ocultar(str(causa), segredos)}",
+                           nao_enviado=nao_enviado, incerto=not nao_enviado) from None
     except ValueError:
-        raise ErroFacebook("A Meta devolveu uma resposta inválida") from None
+        raise ErroFacebook("A Meta devolveu uma resposta inválida", incerto=True) from None
 
 
 def trocar_por_token_longo(app_id, app_secret, token_curto):

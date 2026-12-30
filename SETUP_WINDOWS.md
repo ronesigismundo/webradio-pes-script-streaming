@@ -1,5 +1,9 @@
 # Instalação no Windows
 
+> Para os **terços agendados sem OBS**, siga [AGENDADOR_WINDOWS.md](AGENDADOR_WINDOWS.md) e
+> deixe **desmarcado** o "Ativar agendador dos terços" no script do OBS, para não transmitir
+> em dobro. Este guia continua valendo para a configuração do Facebook e as lives manuais.
+
 Este guia instala no computador da transmissão o script que coloca os terços no ar às 15h e
 às 18h e inicia lives no Facebook sem clicar em "Transmitir ao vivo".
 
@@ -32,15 +36,17 @@ principal só durante um terço ou uma live manual e devolve o original no fim.
 
 ## 2. Copiar o projeto
 
-Copie a pasta do projeto para `C:\pascom-streaming` e entre nela:
+Copie a **pasta inteira** do projeto para `C:\pascom-streaming` (os arquivos dependem uns dos
+outros; não copie só alguns) e entre nela:
 
 ```powershell
 cd C:\pascom-streaming
 dir
 ```
 
-A lista deve mostrar `tercos_obs.py`, `obs_saidas.py`, `rodizio.py`, `live_facebook.py`,
-`facebook_api.py`, `configurar_facebook.py` e a pasta `textos`.
+A lista deve mostrar, entre outros, `tercos_obs.py`, `obs_saidas.py`, `rodizio.py`,
+`trava.py`, `live_facebook.py`, `facebook_api.py`, `configurar_facebook.py` e a pasta
+`textos`.
 
 ## 3. Configurar o acesso ao Facebook
 
