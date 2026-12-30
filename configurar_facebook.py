@@ -39,6 +39,32 @@ def escolher_pagina(paginas):
         print("Opção inválida.")
 
 
+def ler_post_cruzado():
+    """Lê os IDs das Páginas que também recebem a live."""
+    while True:
+        resposta = input("IDs das Páginas para post cruzado, separados por vírgula (Enter = nenhuma): ")
+        ids = [parte.strip() for parte in resposta.split(",") if parte.strip()]
+        if all(re.fullmatch(r"[0-9]+", pagina) for pagina in ids):
+            return ids
+        print("Use só números, separados por vírgula.")
+
+
+def mostrar_post_cruzado(live_id, token, esperadas):
+    """Informa se a repostagem ocorreu, pois a Meta pode ignorá-la sem erro."""
+    try:
+        repostagens = fb.consultar_post_cruzado(live_id, token)
+    except fb.ErroFacebook as erro:
+        print(f"Não consegui consultar o post cruzado; confira na outra Página. {erro}")
+        return
+    encontradas = {r.get("from", {}).get("id"): r for r in repostagens}
+    for pagina in esperadas:
+        repostagem = encontradas.get(pagina)
+        if repostagem:
+            print(f"Post cruzado em \"{repostagem['from'].get('name', pagina)}\": {repostagem.get('status')}")
+        else:
+            print(f"Post cruzado NÃO encontrado na Página {pagina}. Confira direto nela.")
+
+
 def configurar():
     print("Token de usuário do sistema: deixe o ID do app em branco e tecle Enter.")
     app_id = input("ID do app: ").strip()
@@ -58,7 +84,8 @@ def configurar():
 
     pagina = escolher_pagina(paginas)
     destino = fb.salvar_config({"pagina_id": pagina["id"], "pagina_nome": pagina["name"],
-                                "token_pagina": pagina["access_token"]})
+                                "token_pagina": pagina["access_token"],
+                                "paginas_post_cruzado": ler_post_cruzado()})
     print(f"Página \"{pagina['name']}\" configurada em {destino}")
     print("Esse arquivo dá acesso à Página: não o compartilhe.")
 
@@ -66,12 +93,16 @@ def configurar():
 def testar():
     config = fb.carregar_config()
     token = config["token_pagina"]
+    post_cruzado = config.get("paginas_post_cruzado", [])
     print(f"ATENÇÃO: isto publica uma live de verdade na Página \"{config['pagina_nome']}\".")
+    if post_cruzado:
+        print(f"Ela também será publicada, por post cruzado, nas Páginas: {', '.join(post_cruzado)}")
     if input("Digite PUBLICAR para continuar: ").strip() != "PUBLICAR":
         print("Cancelado. Nada foi publicado.")
         return
 
-    live = fb.criar_live(config["pagina_id"], token, "Teste técnico", "Teste de transmissão.")
+    live = fb.criar_live(config["pagina_id"], token, "Teste técnico", "Teste de transmissão.",
+                         post_cruzado)
     live_id = live["id"]
     try:
         servidor, chave = fb.separar_url(live["secure_stream_url"])
@@ -84,6 +115,8 @@ def testar():
         print(f"Status: {estado.get('status')}")
         link = estado.get("permalink_url", "")
         print(f"Link: {'https://www.facebook.com' + link if link.startswith('/') else link}")
+        if post_cruzado:
+            mostrar_post_cruzado(live_id, token, post_cruzado)
         print("Peça a alguém SEM papel no app para abrir o link e confirmar que vê o vídeo.")
         input("Depois de conferir, tecle Enter para encerrar a live: ")
     finally:
@@ -96,6 +129,8 @@ def testar():
     if input("Apagar o vídeo de teste em definitivo? (s/N): ").strip().lower() == "s":
         fb.apagar_live(live_id, token)
         print("Vídeo apagado.")
+        if post_cruzado:
+            print("Confira se ele também sumiu das Páginas do post cruzado.")
 
 
 def main():

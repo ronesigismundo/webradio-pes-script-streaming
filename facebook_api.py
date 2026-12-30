@@ -85,14 +85,27 @@ def listar_paginas(token):
     return requisitar("GET", "me/accounts", token, fields="id,name,access_token", limit=100).get("data", [])
 
 
-def criar_live(pagina_id, token, titulo, descricao):
-    """Cria a live, que entra no ar quando o sinal chegar à URL devolvida."""
-    return requisitar("POST", f"{pagina_id}/live_videos", token, status="LIVE_NOW",
-                      title=titulo, description=descricao)
+def criar_live(pagina_id, token, titulo, descricao, paginas_post_cruzado=()):
+    """Cria a live, que entra no ar quando o sinal chegar à URL devolvida.
+
+    As Páginas de post cruzado já precisam ter esse vínculo com a Página principal.
+    """
+    parametros = {"status": "LIVE_NOW", "title": titulo, "description": descricao}
+    if paginas_post_cruzado:
+        parametros["crossposting_actions"] = json.dumps(
+            [{"page_id": pagina, "action": "enable_crossposting_and_create_post"}
+             for pagina in paginas_post_cruzado])
+    return requisitar("POST", f"{pagina_id}/live_videos", token, **parametros)
 
 
 def consultar_live(live_id, token):
     return requisitar("GET", live_id, token, fields="status,permalink_url")
+
+
+def consultar_post_cruzado(live_id, token):
+    """Lista as Páginas em que a live foi repostada, com o status de cada uma."""
+    resposta = requisitar("GET", live_id, token, fields="crossposted_broadcasts{status,from{id,name}}")
+    return resposta.get("crossposted_broadcasts", {}).get("data", [])
 
 
 def encerrar_live(live_id, token):

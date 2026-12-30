@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+import urllib.parse
 from pathlib import Path
 from unittest.mock import patch
 
@@ -25,6 +26,16 @@ class TesteApi(unittest.TestCase):
         self.assertIn(b"status=LIVE_NOW", req.data)
         self.assertEqual(req.get_header("Authorization"), "Bearer segredo")
         self.assertNotIn("segredo", req.full_url)
+
+    def test_criar_live_so_pede_post_cruzado_se_houver_paginas(self):
+        for paginas in ([], ["2", "3"]):
+            with patch("urllib.request.urlopen", return_value=io.BytesIO(b'{"id":"9"}')) as abrir:
+                fb.criar_live("1", "segredo", "Terço", "Oração", paginas)
+            enviado = urllib.parse.parse_qs(abrir.call_args.args[0].data.decode())
+            acoes = json.loads(enviado.get("crossposting_actions", ["[]"])[0])
+            self.assertEqual([a["page_id"] for a in acoes], paginas)
+            self.assertEqual("crossposting_actions" in enviado, bool(paginas))
+            self.assertTrue(all(a["action"] == "enable_crossposting_and_create_post" for a in acoes))
 
     def test_erro_http_nao_vaza_segredos(self):
         corpo = io.BytesIO(json.dumps({"error": {"message": "expirou", "code": 190}}).encode())
@@ -69,7 +80,7 @@ class TesteFluxo(unittest.TestCase):
 
     def test_usuario_do_sistema_dispensa_troca_de_token(self, *_):
         pagina = {"id": "1", "name": "Teste", "access_token": "token-pagina"}
-        with patch("builtins.input", side_effect=["", "1"]), \
+        with patch("builtins.input", side_effect=["", "1", "abc", "2, 3"]), \
                 patch("getpass.getpass", return_value="EAAsistema"), \
                 patch.object(fb, "trocar_por_token_longo") as trocar, \
                 patch.object(fb, "permissoes_concedidas", return_value=cfg.PERMISSOES), \
@@ -79,6 +90,20 @@ class TesteFluxo(unittest.TestCase):
         trocar.assert_not_called()
         listar.assert_called_once_with("EAAsistema")
         self.assertEqual(salvar.call_args.args[0]["token_pagina"], "token-pagina")
+        self.assertEqual(salvar.call_args.args[0]["paginas_post_cruzado"], ["2", "3"])
+
+    def test_avisa_quando_post_cruzado_falha_em_silencio(self, _config, exibir):
+        repostagens = [{"status": "LIVE", "from": {"id": "2", "name": "Paróquia"}}]
+        with patch.object(fb, "consultar_post_cruzado", return_value=repostagens):
+            cfg.mostrar_post_cruzado("9", "segredo", ["2", "3"])
+        saida = str(exibir.call_args_list)
+        self.assertIn("Paróquia", saida)
+        self.assertIn("NÃO encontrado na Página 3", saida)
+
+    def test_erro_na_consulta_do_post_cruzado_nao_interrompe(self, _config, exibir):
+        with patch.object(fb, "consultar_post_cruzado", side_effect=fb.ErroFacebook("negado")):
+            cfg.mostrar_post_cruzado("9", "segredo", ["2"])
+        self.assertIn("negado", str(exibir.call_args_list))
 
     def test_token_invalido_e_recusado_sem_ser_exibido(self, _config, exibir):
         for colado in ("", "123456789012345", "EAAabc\x1b[200~", "EAAabcEAAabc"):

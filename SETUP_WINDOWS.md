@@ -78,6 +78,8 @@ Use esta opção se a configuração foi feita no WSL ou em outro computador.
 9. Cole o token com o **botão direito do mouse** e tecle **Enter**. Nada aparece na tela,
    e isso é normal.
 10. Digite o número da **Webradio PES de Cristo**.
+11. Em **IDs das Páginas para post cruzado**, digite `250878824955530` (Paróquia Espírito
+    Santo). Para transmitir só na Webradio, tecle **Enter**.
 
 O resultado esperado é `Página "Webradio PES de Cristo" configurada em ...`.
 
@@ -87,7 +89,7 @@ O resultado esperado é `Página "Webradio PES de Cristo" configurada em ...`.
 
 ## 4. Testar a live
 
-**O teste publica uma live de verdade.** Escolha um horário longe das 15h e das 18h.
+**O teste publica uma live de verdade**, também nas Páginas do post cruzado. Escolha um horário longe das 15h e das 18h.
 
 Antes de começar:
 
@@ -107,7 +109,8 @@ Passos:
 2. Copie o **servidor** e a **chave** exibidos para a saída do Facebook no Aitum.
 3. Inicie a transmissão no OBS e depois a saída do Facebook.
    **Não clique em nada no Facebook.**
-4. Espere uns 30 segundos e tecle **Enter**. O programa mostra o status e o link.
+4. Espere uns 30 segundos e tecle **Enter**. O programa mostra o status, o link
+   e o resultado do post cruzado.
 5. Envie o link à pessoa combinada e confirme se ela consegue assistir.
 6. Tecle **Enter** para encerrar e responda `s` se quiser apagar o vídeo.
 7. Pare a transmissão no OBS e **restaure o servidor e a chave antigos no Aitum**.
@@ -127,4 +130,5 @@ O teste deu certo se a live entrou no ar sem clique **e** a outra pessoa consegu
 | `Nenhuma Página encontrada` | Confira os ativos do `obs-tercos` (passo 3, opção B) |
 | "Nenhuma permissão disponível" ao gerar o token | Confira se o app Terços PES está atribuído ao `obs-tercos` e atualize a página |
 | Só quem tem função no app vê a live | O app pode estar em modo de desenvolvimento e precisar ser publicado |
+| `Post cruzado NÃO encontrado` | Confira na outra Página. Se não estiver lá, verifique o vínculo de post cruzado entre as Páginas e o acesso do `obs-tercos` |
 | `Não consegui encerrar a live` | Encerre pela própria Página no Facebook |
