@@ -178,7 +178,8 @@ passa de 60 minutos ou quando áudio e vídeo têm durações diferentes em vár
 
 A cópia ganha **10 segundos finais** de imagem parada, sem som. O público assiste com atraso, e
 o YouTube e o Facebook encerram a live para todos quando o envio acaba; assim, o corte tende a
-cair nesse trecho e não no fim da oração. A contagem "termina em" inclui esses segundos.
+cair nesse trecho e não no fim da oração. A contagem "termina em" e a coluna
+**Duração** incluem esses segundos; a duração aparece depois que o vídeo é conferido.
 
 Se chegar o horário sem o preparo:
 

@@ -69,8 +69,15 @@ def linha_do_item(item, preparos):
     if item.misterio:
         nome += f" ({item.misterio})"
     return (f"{item.data:%d/%m/%Y} {DIAS[item.data.weekday()]}", f"{item.hora:%H:%M}", nome,
-            Path(item.gravacao).name or "(sem gravação)", texto_do_preparo(item, preparos),
+            Path(item.gravacao).name or "(sem gravação)", duracao_do_item(item, preparos),
+            texto_do_preparo(item, preparos),
             tema.SITUACOES[item.situacao][0], item.motivo)
+
+
+def duracao_do_item(item, preparos):
+    """Tempo no ar ("15:00"), com os segundos finais; vazio enquanto não foi medido."""
+    feito = preparos.get(item.gravacao)
+    return relogio_decorrido(feito.duracao) if feito and feito.duracao else ""
 
 
 def texto_do_preparo(item, preparos):
@@ -456,6 +463,7 @@ class Painel:
         # (id, título, largura, mínimo): encolhem até o mínimo em telas estreitas ou com escala.
         colunas = (("data", "Data", 144, 132), ("hora", "Hora", 52, 48),
                    ("terco", "Terço", 220, 180), ("gravacao", "Gravação", 124, 90),
+                   ("duracao", "Duração", 86, 82),
                    ("preparo", "Preparo do vídeo", 250, 130), ("situacao", "Situação", 132, 124),
                    ("motivo", "Motivo", 200, 120))
         self.lista = ttk.Treeview(quadro, columns=[c[0] for c in colunas], show="headings",

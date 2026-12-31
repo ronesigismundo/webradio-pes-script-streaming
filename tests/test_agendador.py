@@ -800,6 +800,20 @@ class TesteTextosDaTela(Base):
         self.agenda.reivindicar(itens[0].id)
         self.assertIn("NO AR", painel.aviso_ao_fechar(self.agenda.listar(), AGORA))
 
+    def test_duracao_na_lista(self):
+        import painel
+        self.gerar()
+        item = self.agenda.listar()[0]
+
+        def coluna():
+            return painel.linha_do_item(item, self.agenda.preparos())[4]
+
+        self.assertEqual(coluna(), "")
+        self.agenda.definir_preparo(item.gravacao, "", preparo.ERRO, "arquivo não encontrado")
+        self.assertEqual(coluna(), "")
+        self.agenda.definir_preparo(item.gravacao, "x", preparo.CONVERTIDO, duracao=900.7)
+        self.assertEqual(coluna(), "15:00")
+
     def test_relogio(self):
         import painel
         self.assertEqual(painel.texto_do_relogio(datetime(2026, 2, 10, 14, 59, 7)),
