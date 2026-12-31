@@ -5,6 +5,7 @@ Usa caixas de diálogo próprias: as do Windows tocam sons, que sairiam na placa
 usada pela rádio.
 """
 import logging
+import math
 import queue
 import subprocess
 import sys
@@ -33,6 +34,8 @@ from youtube.tela import AbaYouTube
 
 NOME = "Agendador de Terços ao Vivo"
 ATUALIZAR_MS = 1000
+CONTAGEM_INICIAL = timedelta(seconds=5)  # antes do horário
+AVISO_FINAL = 5                          # segundos, depois de terminar
 ESPERA_FECHAR = 40          # pelo fim da transmissão e da live
 ESPERA_FIM_DE_SESSAO = 8    # o Windows não espera muito mais que isso
 DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
@@ -184,6 +187,25 @@ def contagem_do_fim(restante):
     return "termina em", relogio_decorrido(restante)
 
 
+def item_entrando(itens, agora):
+    """Item na contagem final ou que acabou de chegar ao horário e ainda não conectou."""
+    return next((i for i in itens if i.situacao == ag.AGENDADO
+                 and abs(i.momento - agora) <= CONTAGEM_INICIAL), None)
+
+
+def contagem_de_entrada(item, agora):
+    """(rótulo, contagem): de 5 a 1 e, no horário, "iniciando"."""
+    segundos = math.ceil((item.momento - agora).total_seconds())
+    return ("começa em", str(segundos)) if segundos > 0 else ("", "iniciando")
+
+
+def resultado_final(item):
+    """(selo, detalhe) mostrados logo depois da transmissão."""
+    if item.situacao == ag.TRANSMITIDO:
+        return "✔ TRANSMISSÃO FINALIZADA", item.motivo
+    return "✖ TRANSMISSÃO INTERROMPIDA", item.motivo
+
+
 def aviso_ao_fechar(itens, agora):
     """Texto da confirmação para fechar; vazio se não há o que perder."""
     if any(i.situacao == ag.TRANSMITINDO for i in itens):
@@ -253,6 +275,7 @@ class Painel:
         self.motor = motor
         self.perguntando = False
         self.fechando = False
+        self.ultimo_no_ar = self.terminou_em = None
         self.resultados = queue.Queue()
         self.icone = tema.aplicar(raiz)
         self.config = self._ler_config()
@@ -365,7 +388,7 @@ class Painel:
                                 style="Parar.TButton", command=self._parar)
         self.parar.pack(side="right")
         escuro = {"fundo": tema.MARINHO}
-        contagem = tk.Frame(self.cartao_no_ar, bg=tema.MARINHO, padx=p(24))
+        contagem = self.no_ar_direita = tk.Frame(self.cartao_no_ar, bg=tema.MARINHO, padx=p(24))
         contagem.pack(side="right")
         self.no_ar_rotulo = tema.rotulo(contagem, "", 9, cor=tema.BRANCO, **escuro)
         self.no_ar_rotulo.pack(anchor="e")
@@ -781,31 +804,20 @@ class Painel:
 
     def _mostrar_destaque(self, itens, agora):
         no_ar = next((i for i in itens if i.situacao == ag.TRANSMITINDO), None)
+        # Sem contagem se o terço não vai entrar: OBS aberto ou transmissor com falha.
+        liberado = self.motor.ativo and self.motor.obs is False
+        entrando = item_entrando(itens, agora) if liberado else None
+        final = self._recem_terminado(itens, no_ar, agora)
         if no_ar:
-            self.cartao_proximo.pack_forget()
-            self.cartao_no_ar.pack(fill="x", before=self.faixa_obs
-                                   if self.faixa_obs.winfo_manager() else None)
-            conectado, decorrido, destinos, restante = (
-                getattr(self.motor, "situacao", None) or (False, 0, {}, None))
-            self.no_ar_selo.configure(text="● NO AR" if conectado else "● CONECTANDO")
-            self.no_ar_tempo.configure(text=relogio_decorrido(decorrido) if conectado else "")
-            rotulo, contagem = contagem_do_fim(restante if conectado else None)
-            self.no_ar_rotulo.configure(text=rotulo)
-            self.no_ar_contagem.configure(text=contagem)
-            titulo = cartao_do_proximo(no_ar, agora)[0]
-            self.no_ar_titulo.configure(text=f"{titulo}  ·  {Path(no_ar.gravacao).name}")
-            self.no_ar_destinos.configure(text="      ".join(
-                f"{nome}: {destinos.get(nome, 'sem envio') if destinos else 'preparando'}"
-                for nome in ("YouTube", "Facebook")))
+            self._mostrar_no_ar(no_ar, agora)
+        elif entrando:
+            self._mostrar_cartao_escuro(entrando, agora, "● PREPARE-SE",
+                                        contagem=contagem_de_entrada(entrando, agora))
+        elif final:
+            selo, detalhe = resultado_final(final)
+            self._mostrar_cartao_escuro(final, agora, selo, detalhe=detalhe)
         else:
-            self.cartao_no_ar.pack_forget()
-            self.cartao_proximo.pack(fill="x", before=self.faixa_obs
-                                     if self.faixa_obs.winfo_manager() else None)
-            titulo, detalhe, contagem = cartao_do_proximo(proximo_item(itens, agora), agora)
-            self.proximo_titulo.configure(text=titulo)
-            self.proximo_detalhe.configure(text=detalhe)
-            self.proximo_contagem.configure(text=contagem)
-            self.proximo_rotulo.configure(text="começa em" if contagem else "")
+            self._mostrar_proximo(itens, agora)
         aviso = aviso_do_obs(self.motor.obs, bool(no_ar))
         if not no_ar and self.agenda.lives_abertas():
             aviso = "\n".join(filter(None, (AVISO_LIVE_ABERTA, aviso)))
@@ -814,6 +826,60 @@ class Painel:
             self.faixa_obs.pack(fill="x", side="bottom")
         else:
             self.faixa_obs.pack_forget()
+
+    def _recem_terminado(self, itens, no_ar, agora):
+        """O item que saiu do ar há poucos segundos; None se não houver."""
+        if no_ar:
+            self.ultimo_no_ar, self.terminou_em = no_ar.id, None
+            return None
+        item = next((i for i in itens if i.id == self.ultimo_no_ar), None)
+        if item and self.terminou_em is None:
+            self.terminou_em = agora
+        # Arredonda porque a tela não atualiza exatamente a cada segundo.
+        if not item or not (
+                0 <= round((agora - self.terminou_em).total_seconds()) < AVISO_FINAL):
+            self.ultimo_no_ar = None
+            return None
+        return item
+
+    def _mostrar_no_ar(self, item, agora):
+        conectado, decorrido, destinos, restante = (
+            getattr(self.motor, "situacao", None) or (False, 0, {}, None))
+        detalhe = "      ".join(
+            f"{nome}: {destinos.get(nome, 'sem envio') if destinos else 'preparando'}"
+            for nome in ("YouTube", "Facebook"))
+        self._mostrar_cartao_escuro(
+            item, agora, "● NO AR" if conectado else "● CONECTANDO",
+            tempo=relogio_decorrido(decorrido) if conectado else "", detalhe=detalhe,
+            contagem=contagem_do_fim(restante if conectado else None), parar=True)
+
+    def _mostrar_cartao_escuro(self, item, agora, selo, tempo="", detalhe="",
+                               contagem=("", ""), parar=False):
+        """Cartão azul-marinho: contagem de entrada, NO AR e resultado."""
+        self._trocar_cartao(self.cartao_no_ar, self.cartao_proximo)
+        self.no_ar_selo.configure(text=selo)
+        self.no_ar_tempo.configure(text=tempo)
+        self.no_ar_rotulo.configure(text=contagem[0])
+        self.no_ar_contagem.configure(text=contagem[1])
+        titulo = cartao_do_proximo(item, agora)[0]
+        self.no_ar_titulo.configure(text=f"{titulo}  ·  {Path(item.gravacao).name}")
+        self.no_ar_destinos.configure(text=detalhe)
+        if parar:
+            self.parar.pack(side="right", before=self.no_ar_direita)
+        else:
+            self.parar.pack_forget()
+
+    def _mostrar_proximo(self, itens, agora):
+        self._trocar_cartao(self.cartao_proximo, self.cartao_no_ar)
+        titulo, detalhe, contagem = cartao_do_proximo(proximo_item(itens, agora), agora)
+        self.proximo_titulo.configure(text=titulo)
+        self.proximo_detalhe.configure(text=detalhe)
+        self.proximo_contagem.configure(text=contagem)
+        self.proximo_rotulo.configure(text="começa em" if contagem else "")
+
+    def _trocar_cartao(self, mostrar, esconder):
+        esconder.pack_forget()
+        mostrar.pack(fill="x", before=self.faixa_obs if self.faixa_obs.winfo_manager() else None)
 
     def _atualizar(self):
         if self.fechando:

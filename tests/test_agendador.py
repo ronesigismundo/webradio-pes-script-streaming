@@ -985,6 +985,44 @@ class TestePainel(Base):
             self.assertEqual((self.p.no_ar_rotulo.cget("text"),
                               self.p.no_ar_contagem.cget("text")), esperado)
 
+    def textos_do_cartao(self, agora):
+        self.p._mostrar_destaque(self.agenda.listar(), agora)
+        if self.p.cartao_proximo.winfo_manager():
+            return "próximo"
+        return self.p.no_ar_selo.cget("text"), self.p.no_ar_contagem.cget("text")
+
+    def test_contagem_antes_de_comecar(self):
+        momento = datetime(2030, 1, 7, 15)
+        self.agenda.inserir(momento.date(), "misericordia", momento.time())
+        self.agenda.inserir(momento.date(), "mariano", datetime(2030, 1, 7, 18).time())
+        for antes, esperado in ((6, "próximo"), (4.99, "5"), (3.99, "4"), (0.99, "1"),
+                                (0, "iniciando"), (-3, "iniciando"), (-6, "próximo")):
+            visto = self.textos_do_cartao(momento - timedelta(seconds=antes))
+            self.assertEqual(visto if visto == "próximo" else visto[1], esperado, antes)
+        self.assertFalse(self.p.parar.winfo_manager())
+        for obs, ativo in ((True, True), (None, True), (False, False)):
+            self.motor.obs, self.motor.ativo = obs, ativo
+            self.assertEqual(self.textos_do_cartao(momento - timedelta(seconds=3)), "próximo")
+
+    def test_resultado_fica_5_segundos(self):
+        agora = datetime.now()
+        for situacao, selo in ((ag.TRANSMITIDO, "✔ TRANSMISSÃO FINALIZADA"),
+                               (ag.FALHOU, "✖ TRANSMISSÃO INTERROMPIDA")):
+            item = self.atrasado()
+            self.agenda.reivindicar(item.id)
+            self.motor.situacao = (True, 60, {}, 1)
+            self.assertEqual(self.textos_do_cartao(agora)[0], "● NO AR")
+            self.assertTrue(self.p.parar.winfo_manager())
+            self.agenda.concluir(item.id, situacao, "motivo")
+            for depois in (0, 4):
+                self.assertEqual(self.textos_do_cartao(agora + timedelta(seconds=depois)),
+                                 (selo, ""))
+            self.assertFalse(self.p.parar.winfo_manager())
+            for depois in (5, 6):
+                self.assertEqual(self.textos_do_cartao(agora + timedelta(seconds=depois)),
+                                 "próximo")
+            self.agenda.excluir([item.id])
+
     def test_fechar_no_ar_pede_confirmacao(self):
         self.agenda.reivindicar(self.atrasado().id)
         with patch.object(self.painel, "dialogo", return_value=False) as perguntar:
