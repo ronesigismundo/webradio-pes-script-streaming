@@ -10,7 +10,7 @@ import icone
 import registro
 
 JANELA_OCULTA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-PRIORIDADE_ENVIO = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+PRIORIDADE_ENVIO = getattr(subprocess, "NORMAL_PRIORITY_CLASS", 0)
 PRIORIDADE_CONVERSAO = getattr(subprocess, "IDLE_PRIORITY_CLASS", 0)
 PROCESSOS_DO_OBS = {"obs64.exe", "obs32.exe"}
 # Os caminhos vão por variáveis de ambiente, para não depender de aspas no script.
@@ -28,7 +28,7 @@ _job = None
 
 
 def iniciar(comando, prioridade, **opcoes):
-    """Popen sem janela, sem entrada e com prioridade reduzida."""
+    """Popen sem janela, sem entrada e com a prioridade indicada."""
     if os.name == "nt":
         opcoes["creationflags"] = JANELA_OCULTA | prioridade
     return subprocess.Popen(comando, stdin=subprocess.DEVNULL, **opcoes)
