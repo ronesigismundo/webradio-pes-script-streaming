@@ -532,13 +532,17 @@ class TesteTransmissor(Base):
     def test_sem_preparo_e_incompativel_usa_outra_pronta_ou_falha(self):
         self.analise = midia.Info(**{**INFO.__dict__, "codec_video": "hevc"})
         pronta = "misericordia/caio.mp4"
+        self.preparador.cache.mkdir(parents=True, exist_ok=True)
+        (self.preparador.cache / "caio.mp4").write_bytes(b"x")
         self.preparador.agenda.definir_preparo(
-            pronta, preparo.assinatura(self.videos / pronta), preparo.PRONTO, duracao=100.0)
+            pronta, preparo.assinatura(self.videos / pronta), preparo.CONVERTIDO,
+            arquivo="caio.mp4", duracao=100.0)
         self.t.tick()
         self.assertEqual(self.situacao().gravacao, pronta)
         self.concluir_envios()
         self.agenda.concluir(self.item.id, ag.AGENDADO)
-        self.preparador.agenda.definir_preparo(pronta, "velha", preparo.PRONTO)
+        self.preparador.agenda.definir_preparo(pronta, "velha", preparo.CONVERTIDO,
+                                               arquivo="caio.mp4")
         self.momento = self.item.momento
         self.t.tick()
         self.assertEqual(self.situacao().situacao, ag.FALHOU)
@@ -1232,12 +1236,12 @@ class TestePreparo(Base):
         self.preparar()
         self.assertEqual(self.conversoes, 1)
 
-    def test_compativel_perto_do_horario_fica_pronto(self):
+    def test_aviso_aparece_antes_da_conversao(self):
         self.p.adiar = lambda: True
         self.info = midia.Info(**{**INFO.__dict__, "diferenca_av": 9.0})
         self.preparar()
         feito = self.agenda.preparos()["misericordia/ana.mp4"]
-        self.assertEqual(feito.situacao, preparo.PRONTO)
+        self.assertEqual(feito.situacao, preparo.PENDENTE)
         self.assertIn("diferem", feito.aviso)
 
     def test_arquivo_sumido_aparece_no_preparo(self):
@@ -1247,11 +1251,21 @@ class TestePreparo(Base):
         self.assertIn("não encontrado",
                       self.agenda.preparos()["misericordia/ana.mp4"].motivo)
 
-    def test_compativel_nao_converte(self):
+    def test_compativel_tambem_ganha_os_segundos_finais(self):
         self.info = INFO
         self.preparar()
-        self.assertEqual(self.conversoes, 0)
-        self.assertEqual(self.p.pronto("misericordia/ana.mp4", self.origem)[0], self.origem)
+        self.assertEqual(self.conversoes, 1)
+        arquivo, duracao = self.p.pronto("misericordia/ana.mp4", self.origem)
+        self.assertNotEqual(arquivo, self.origem)
+        self.assertEqual(duracao, INFO.duracao + midia.SEGUNDOS_FINAIS)
+
+    def test_mudar_os_segundos_finais_refaz_a_copia(self):
+        self.preparar()
+        with patch.object(midia, "SEGUNDOS_FINAIS", 25):
+            self.assertIsNone(self.p.pronto("misericordia/ana.mp4", self.origem))
+            self.assertTrue(self.preparar())
+        self.assertEqual(self.conversoes, 2)
+        self.assertEqual(len(list((self.raiz / "cache").iterdir())), 1)
 
 
 class TesteSegredosEConfig(Base):

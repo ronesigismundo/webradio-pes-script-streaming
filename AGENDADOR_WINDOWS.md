@@ -64,7 +64,7 @@ videos\
 ```
 
 O nome do arquivo identifica a pessoa (`maria.mp4`). O ideal é entregar MP4 com vídeo H.264,
-áudio AAC, até 1920x1080 e um keyframe a cada 2 segundos. Fora disso o programa converte
+áudio AAC, até 1920x1080 e um keyframe a cada 2 segundos. O programa sempre prepara
 uma cópia antes (veja "Preparo dos vídeos"); o original não é alterado.
 
 ## 3. Primeiro uso
@@ -169,17 +169,20 @@ Dois cliques em um item mostram o motivo completo.
 
 ### Preparo dos vídeos
 
-Com o programa aberto, cada vídeo agendado é conferido e, se preciso, convertido **uma única
-vez**, com prioridade mínima e 2 threads. A conversão não roda durante uma transmissão nem nos
-5 minutos anteriores; se for interrompida, recomeça do zero depois. Um vídeo longo pode levar
+Com o programa aberto, cada vídeo agendado é conferido e convertido **uma única vez**,
+com prioridade mínima e 2 threads. A conversão não roda durante uma transmissão nem nos 5
+minutos anteriores; se for interrompida, recomeça do zero depois. Um vídeo longo pode levar
 dezenas de minutos: gere a agenda com antecedência. A conferência do vídeo continua perto do
 horário; só a conversão é adiada. A coluna **Preparo do vídeo** também avisa quando o vídeo
 passa de 60 minutos ou quando áudio e vídeo têm durações diferentes em vários segundos.
-Vídeos AVI sem marcação de tempo são sempre convertidos.
+
+A cópia ganha **10 segundos finais** de imagem parada, sem som. O público assiste com atraso, e
+o YouTube e o Facebook encerram a live para todos quando o envio acaba; assim, o corte tende a
+cair nesse trecho e não no fim da oração. A contagem "termina em" inclui esses segundos.
 
 Se chegar o horário sem o preparo:
 
-1. vídeo H.264 (yuv420p) com áudio AAC é enviado como está, com aviso no motivo;
+1. vídeo H.264 (yuv420p) com áudio AAC é enviado como está, sem os 10 segundos finais;
 2. senão, o programa usa outra gravação já pronta da mesma pasta;
 3. se não houver, o item falha.
 

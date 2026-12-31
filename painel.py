@@ -80,9 +80,7 @@ def texto_do_preparo(item, preparos):
     feito = preparos.get(item.gravacao)
     if not feito:
         return "a verificar"
-    if feito.situacao == preparo.PRONTO:
-        texto = "pronto"
-    elif feito.situacao == preparo.CONVERTIDO:
+    if feito.situacao == preparo.CONVERTIDO:
         texto = "pronto (convertido)"
     else:
         texto = f"{feito.situacao}: {feito.motivo}"

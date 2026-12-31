@@ -10,6 +10,9 @@ MAXIMO_KEYFRAME = 4.0
 FOLGA = 0.1  # arredondamento dos tempos dos quadros
 DURACAO_MAXIMA = 60 * 60          # corte da transmissão, para o aviso no preparo
 DIFERENCA_AUDIO_VIDEO = 3.0
+# Imagem parada e silêncio no fim: o público assiste com atraso, e a live encerra para todos
+# assim que o envio acaba. Mudar este valor refaz as cópias do cache.
+SEGUNDOS_FINAIS = 10
 MAXIMO_VIDEO_BPS = 9_000_000
 MAXIMO_AUDIO_BPS = 330_000
 LADO_MAIOR, LADO_MENOR = 1920, 1080
@@ -186,10 +189,12 @@ def comando_conversao(ffmpeg, origem, destino, info):
         largura, altura = altura, largura
     caixa = (LADO_MENOR, LADO_MAIOR) if altura > largura else (LADO_MAIOR, LADO_MENOR)
     filtro = (f"scale=w='min(iw,{caixa[0]})':h='min(ih,{caixa[1]})'"
-              ":force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p")
+              ":force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p"
+              f",tpad=stop_mode=clone:stop_duration={SEGUNDOS_FINAIS}")
     return [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y",
             "-threads", "2", "-i", str(origem), "-map", "0:v:0", "-map", "0:a:0",
             "-filter_threads", "1", "-vf", filtro, "-fpsmax", "60",
+            "-af", f"apad=pad_dur={SEGUNDOS_FINAIS}",
             "-c:v", "libx264", "-preset", "veryfast", "-threads", "2",
             "-crf", "21", "-maxrate", "6000k", "-bufsize", "12000k",
             "-force_key_frames", "expr:gte(t,n_forced*2)",

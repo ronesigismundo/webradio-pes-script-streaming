@@ -1,5 +1,6 @@
 """Análise e conversão antecipada dos vídeos agendados, para uma pasta de cache.
 
+Todos são convertidos, ao menos para receber os segundos finais (`midia.SEGUNDOS_FINAIS`).
 Um arquivo pronto não é refeito enquanto tamanho e data de modificação forem os mesmos.
 """
 import hashlib
@@ -13,7 +14,6 @@ import midia
 import processos
 import registro
 
-PRONTO = "pronto"          # o original serve
 CONVERTIDO = "convertido"
 PENDENTE = "aguardando conversão"
 CONVERTENDO = "convertendo"
@@ -21,8 +21,9 @@ ERRO = "erro"
 
 
 def assinatura(arquivo):
+    """Muda com o arquivo e com os segundos finais, para a cópia ser refeita."""
     estado = Path(arquivo).stat()
-    return f"{estado.st_size}-{estado.st_mtime_ns}"
+    return f"{estado.st_size}-{estado.st_mtime_ns}-f{midia.SEGUNDOS_FINAIS}"
 
 
 def nome_no_cache(gravacao, marca):
@@ -60,8 +61,6 @@ class Preparador:
         registro_ = self.agenda.preparos().get(gravacao)
         if not registro_ or registro_.assinatura != assinatura(origem):
             return None
-        if registro_.situacao == PRONTO:
-            return Path(origem), registro_.duracao
         convertido = self.cache / registro_.arquivo
         if registro_.situacao == CONVERTIDO and convertido.is_file():
             return convertido, registro_.duracao
@@ -101,7 +100,7 @@ class Preparador:
             self.agenda.definir_preparo(gravacao, "", ERRO, "arquivo não encontrado")
             return True
         if anterior and anterior.assinatura == marca:
-            if anterior.situacao in (PRONTO, ERRO) or self.pronto(gravacao, origem):
+            if anterior.situacao == ERRO or self.pronto(gravacao, origem):
                 return False
             if anterior.situacao == PENDENTE and self._sem_converter():
                 return False
@@ -109,13 +108,9 @@ class Preparador:
             return False
         try:
             info = self.analisar(ffprobe, origem)
-            falhas = midia.problemas(info)
+            motivo = ", ".join(midia.problemas(info)) or "para acrescentar os segundos finais"
             aviso = ", ".join(midia.avisos(info))
-            if not falhas:
-                self.agenda.definir_preparo(gravacao, marca, PRONTO, duracao=info.duracao,
-                                            aviso=aviso)
-                return True
-            self._converter(gravacao, origem, marca, info, ", ".join(falhas), ffmpeg, aviso)
+            self._converter(gravacao, origem, marca, info, motivo, ffmpeg, aviso)
         except (midia.ErroMidia, OSError) as erro:
             motivo = registro.ocultar(str(erro))
             logging.error("Preparo de %s falhou: %s", gravacao, motivo)
@@ -126,9 +121,11 @@ class Preparador:
         self.cache.mkdir(parents=True, exist_ok=True)
         destino = self.cache / nome_no_cache(gravacao, marca)
         temporario = destino.with_suffix(".parcial")
+        duracao = info.duracao + midia.SEGUNDOS_FINAIS if info.duracao else None
+
         def definir(situacao, arquivo=""):
             self.agenda.definir_preparo(gravacao, marca, situacao, motivo, arquivo,
-                                        info.duracao, aviso)
+                                        duracao, aviso)
 
         if not destino.is_file():
             if self._sem_converter():
