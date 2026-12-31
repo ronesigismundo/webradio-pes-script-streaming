@@ -176,14 +176,19 @@ dezenas de minutos: gere a agenda com antecedência. A conferência do vídeo co
 horário; só a conversão é adiada. A coluna **Preparo do vídeo** também avisa quando o vídeo
 passa de 60 minutos ou quando áudio e vídeo têm durações diferentes em vários segundos.
 
-A cópia ganha **10 segundos finais** de imagem parada, sem som. O público assiste com atraso, e
-o YouTube e o Facebook encerram a live para todos quando o envio acaba; assim, o corte tende a
-cair nesse trecho e não no fim da oração. A contagem "termina em" e a coluna
-**Duração** incluem esses segundos; a duração aparece depois que o vídeo é conferido.
+A cópia ganha **10 segundos de imagem parada, sem som, no início e mais 10 no fim**:
+
+- **No início**, porque o YouTube e o Facebook abrem a live em momentos diferentes. Assim, a
+  oração tende a começar com os dois já no ar.
+- **No fim**, porque o público assiste com atraso e a live encerra para todos quando o envio
+  acaba. Assim, o corte tende a cair nesse trecho e não no fim da oração.
+
+A contagem "termina em" e a coluna **Duração** incluem esses 20 segundos; a duração aparece
+depois que o vídeo é conferido.
 
 Se chegar o horário sem o preparo:
 
-1. vídeo H.264 (yuv420p) com áudio AAC é enviado como está, sem os 10 segundos finais;
+1. vídeo H.264 (yuv420p) com áudio AAC é enviado como está, sem a imagem parada no início e no fim;
 2. senão, o programa usa outra gravação já pronta da mesma pasta;
 3. se não houver, o item falha.
 

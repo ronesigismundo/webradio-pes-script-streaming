@@ -1,6 +1,6 @@
 """Análise e conversão antecipada dos vídeos agendados, para uma pasta de cache.
 
-Todos são convertidos, ao menos para receber os segundos finais (`midia.SEGUNDOS_FINAIS`).
+Todos são convertidos, ao menos para receber a imagem parada no início e no fim.
 Um arquivo pronto não é refeito enquanto tamanho e data de modificação forem os mesmos.
 """
 import hashlib
@@ -21,9 +21,9 @@ ERRO = "erro"
 
 
 def assinatura(arquivo):
-    """Muda com o arquivo e com os segundos finais, para a cópia ser refeita."""
+    """Muda com o arquivo e com os segundos extras, para a cópia ser refeita."""
     estado = Path(arquivo).stat()
-    return f"{estado.st_size}-{estado.st_mtime_ns}-f{midia.SEGUNDOS_FINAIS}"
+    return f"{estado.st_size}-{estado.st_mtime_ns}-i{midia.SEGUNDOS_INICIAIS}-f{midia.SEGUNDOS_FINAIS}"
 
 
 def nome_no_cache(gravacao, marca):
@@ -108,7 +108,7 @@ class Preparador:
             return False
         try:
             info = self.analisar(ffprobe, origem)
-            motivo = ", ".join(midia.problemas(info)) or "para acrescentar os segundos finais"
+            motivo = ", ".join(midia.problemas(info)) or "para acrescentar os segundos do início e do fim"
             aviso = ", ".join(midia.avisos(info))
             self._converter(gravacao, origem, marca, info, motivo, ffmpeg, aviso)
         except (midia.ErroMidia, OSError) as erro:
@@ -121,7 +121,7 @@ class Preparador:
         self.cache.mkdir(parents=True, exist_ok=True)
         destino = self.cache / nome_no_cache(gravacao, marca)
         temporario = destino.with_suffix(".parcial")
-        duracao = info.duracao + midia.SEGUNDOS_FINAIS if info.duracao else None
+        duracao = info.duracao + midia.SEGUNDOS_EXTRAS if info.duracao else None
 
         def definir(situacao, arquivo=""):
             self.agenda.definir_preparo(gravacao, marca, situacao, motivo, arquivo,

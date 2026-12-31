@@ -75,7 +75,7 @@ def linha_do_item(item, preparos):
 
 
 def duracao_do_item(item, preparos):
-    """Tempo no ar ("15:00"), com os segundos finais; vazio enquanto não foi medido."""
+    """Tempo no ar ("15:00"), com a imagem parada no início e no fim; vazio enquanto não foi medido."""
     feito = preparos.get(item.gravacao)
     return relogio_decorrido(feito.duracao) if feito and feito.duracao else ""
 

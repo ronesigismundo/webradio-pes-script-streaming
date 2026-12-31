@@ -1265,21 +1265,22 @@ class TestePreparo(Base):
         self.assertIn("não encontrado",
                       self.agenda.preparos()["misericordia/ana.mp4"].motivo)
 
-    def test_compativel_tambem_ganha_os_segundos_finais(self):
+    def test_compativel_tambem_ganha_os_segundos_extras(self):
         self.info = INFO
         self.preparar()
         self.assertEqual(self.conversoes, 1)
         arquivo, duracao = self.p.pronto("misericordia/ana.mp4", self.origem)
         self.assertNotEqual(arquivo, self.origem)
-        self.assertEqual(duracao, INFO.duracao + midia.SEGUNDOS_FINAIS)
+        self.assertEqual(duracao, INFO.duracao + midia.SEGUNDOS_EXTRAS)
 
-    def test_mudar_os_segundos_finais_refaz_a_copia(self):
+    def test_mudar_os_segundos_extras_refaz_a_copia(self):
         self.preparar()
-        with patch.object(midia, "SEGUNDOS_FINAIS", 25):
-            self.assertIsNone(self.p.pronto("misericordia/ana.mp4", self.origem))
-            self.assertTrue(self.preparar())
-        self.assertEqual(self.conversoes, 2)
-        self.assertEqual(len(list((self.raiz / "cache").iterdir())), 1)
+        for total, nome in enumerate(("SEGUNDOS_INICIAIS", "SEGUNDOS_FINAIS"), 2):
+            with self.subTest(nome), patch.object(midia, nome, 25):
+                self.assertIsNone(self.p.pronto("misericordia/ana.mp4", self.origem))
+                self.assertTrue(self.preparar())
+                self.assertEqual(self.conversoes, total)
+                self.assertEqual(len(list((self.raiz / "cache").iterdir())), 1)
 
 
 class TesteSegredosEConfig(Base):
