@@ -24,15 +24,29 @@ e criar uma live não agenda terço.
 
 1. **Python 3.14** (já instalado neste computador). Ele precisa incluir o `tkinter`
    (opção "tcl/tk" do instalador).
-2. **FFmpeg**. No PowerShell:
+2. **FFmpeg**. Há duas formas de instalar; use **só uma**.
+
+   **Opção A: pelo terminal (recomendada).** Abra o **PowerShell** pelo menu Iniciar, cole a
+   linha abaixo e aperte Enter. Se ele pedir para aceitar os termos, digite `Y`.
 
    ```powershell
    winget install --id Gyan.FFmpeg -e
    ```
 
-   Feche e abra o PowerShell e confira com `ffmpeg -version` e `ffprobe -version`. Sem o
-   `winget`, baixe uma versão para Windows em <https://ffmpeg.org/download.html>, extraia em
-   `C:\ffmpeg` e aponte o `C:\ffmpeg\bin\ffmpeg.exe` nas configurações do programa.
+   Feche o PowerShell, abra de novo e confira:
+
+   ```powershell
+   ffmpeg -version
+   ```
+
+   Se aparecer um texto começando com `ffmpeg version`, está instalado: **pule a opção B**. Se
+   o Agendador estava aberto, feche e abra de novo.
+
+   **Opção B: pelo navegador, só se a opção A der erro.**
+   1. Em <https://www.gyan.dev/ffmpeg/builds/>, baixe o `ffmpeg-release-essentials.zip`.
+   2. Extraia o conteúdo em `C:\ffmpeg`.
+   3. No Agendador, em **Configurações > Programa ffmpeg**, clique em **Procurar**, escolha o
+      `ffmpeg.exe` (fica na pasta `bin`) e clique em **Salvar**.
 3. Copie a pasta do projeto inteira para, por exemplo, `C:\pascom-streaming`. Nada mais
    precisa ser instalado.
 4. **Facebook:** se ainda não foi configurado neste computador, siga os passos 1 a 3 do
