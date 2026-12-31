@@ -3,6 +3,17 @@
 O programa agenda os terços gravados e os envia ao YouTube e ao Facebook com o FFmpeg. O
 vídeo vai como está, sem moldura.
 
+A janela tem duas abas:
+
+| Aba | Para que serve |
+|---|---|
+| **Programação** | Agendar os terços gravados. No horário, o programa envia o vídeo sozinho (seções 1 a 5). |
+| **Programar transmissão** | Criar no canal do YouTube as lives agendadas, a partir de modelos `.json` (seções 6 e 7). O envio do vídeo continua sendo feito pela aba Programação. |
+
+O cartão do alto (próximo terço, **NO AR**, **Parar transmissão** e avisos) fica sempre
+visível, nas duas abas. As abas são independentes: agendar um terço não cria live no YouTube,
+e criar uma live não agenda terço.
+
 > **Regra principal: os terços só são transmitidos com o programa aberto.** Minimizado conta
 > como aberto. Fechado, nada é transmitido e nenhum vídeo é convertido.
 
@@ -158,10 +169,98 @@ Se chegar o horário sem o preparo:
 Os convertidos ficam em `%LOCALAPPDATA%\pascom-streaming\cache` e podem ser apagados com o
 programa fechado.
 
+## 6. Preparar o acesso ao YouTube (uma vez)
+
+A aba **Programar transmissão** usa a conta Google do canal. Para isso é preciso um
+"cliente OAuth" do tipo **App para computador**. O cliente criado para a extensão do Chrome
+**não serve**, mas o projeto do Google Cloud é o mesmo. Os nomes dos menus mudam de tempos em
+tempos.
+
+### No Google Cloud
+
+1. Abra <https://console.cloud.google.com/> e selecione, no alto, o **projeto que já existe**
+   (o da extensão).
+2. Em **APIs e serviços > Biblioteca**, confirme que a **YouTube Data API v3** está ativada.
+3. Em **Google Auth Platform > Acesso a dados**, confirme o escopo
+   `https://www.googleapis.com/auth/youtube`. O programa usa só esse.
+4. Em **Google Auth Platform > Clientes**, clique em **Criar cliente**, escolha o tipo
+   **App para computador** (Desktop), dê um nome (ex.: `Agendador de Terços`) e clique em
+   **Criar**.
+5. **Baixe o JSON na hora** (botão **Fazer o download do JSON**). A chave secreta só é
+   mostrada nesse momento. Se perder, gere uma nova chave no cliente (ou crie outro cliente).
+6. Em **Google Auth Platform > Público-alvo**, escolha o status:
+   - **Em teste:** só entram os e-mails listados em **Usuários de teste** (inclua o da conta do
+     canal) e a autorização **vence a cada 7 dias**: será preciso entrar de novo toda semana.
+   - **Em produção** (recomendado aqui): a autorização não tem esse prazo de 7 dias. Sem a
+     verificação do Google, aparece o aviso de app não verificado e há um limite de 100
+     usuários, o que basta para uso interno.
+
+### No programa
+
+1. Abra a aba **Programar transmissão** e clique em **Importar cliente do Google**; escolha o
+   arquivo baixado. Depois pode apagar o arquivo ou guardá-lo em local seguro.
+2. Clique em **Entrar com Google**. O navegador abre: escolha a **conta do canal** (em conta de
+   marca, o canal da paróquia).
+3. No aviso "O Google não verificou este app", clique em **Avançado** e siga para o app.
+4. **Marque a permissão do YouTube** e continue. Quando o navegador mostrar "Autorização
+   recebida", volte ao programa.
+
+O login fica guardado; não é preciso entrar a cada abertura. Enquanto o programa espera o
+navegador, o botão vira **Cancelar login** (desiste sozinho após 5 minutos). Para trocar de
+conta, use **Entrar de novo**.
+
+Canal: precisa estar habilitado para transmissões ao vivo, ter telefone verificado (para
+miniaturas) e ter ao menos uma chave de transmissão.
+
+## 7. Usar a aba Programar transmissão
+
+### 1. Modelos e datas
+
+Clique em **Carregar modelos (.json)** (são os mesmos arquivos da extensão; vários de uma
+vez). Para cada um, informe data inicial e final (dd/mm/aaaa), dias da semana e horário.
+Confira a **chave de transmissão**, já escolhida pelo nome que está no modelo, e as playlists
+(marcada = entra na ordem de data e hora). Clique em **Gerar grade de lives**.
+
+### 2. Conferir e publicar
+
+Clique em **Sim/Não** na coluna **Incluir** para tirar uma live. Selecione uma linha para
+mudar a hora ou o título nos campos abaixo da lista. Clique em **Publicar lives
+selecionadas** e acompanhe a barra e o registro. Dois cliques numa linha mostram a mensagem
+inteira.
+
+- Live que já existe no canal (mesmo título e horário) é marcada **Já existe** e ignorada.
+- Se algo falhar, use **Só as que falharam**, **Só miniaturas** ou **Só playlists**. Live já
+  criada não é criada de novo enquanto o programa estiver aberto.
+- Se a sessão expirar no meio, aparece uma faixa amarela: entre de novo e ela continua.
+- Não feche o programa durante a publicação. Se fechar, confira no YouTube Studio se ficou
+  alguma live sem chave, miniatura ou playlist.
+- A publicação não interrompe os terços.
+
+### Lives já programadas
+
+Lista as lives agendadas no canal, com data, hora (deste computador) e título; os terços ficam
+destacados. **Atualizar** consulta de novo. Nada é alterado nem apagado.
+
+### Criar/editar modelo
+
+Preencha o formulário (ou **Abrir modelo existente**) e clique em **Salvar modelo (.json)**.
+Imagens acima de 2 MB, ou que não sejam JPEG/PNG, são convertidas pelo FFmpeg configurado.
+
+### Organizar playlist
+
+**Carregar playlists**, escolha uma, **Analisar ordem** e **Aplicar**. Só os itens fora de
+ordem são movidos; nada é removido. A playlist precisa estar com ordenação **Manual**.
+
+### Cota diária
+
+A API permite 10.000 unidades por dia (renovadas à meia-noite do horário do Pacífico). Uma
+live com miniatura e N playlists custa cerca de 52 + 50×N; cada item movido numa playlist
+custa 50.
+
 ## Arquivos
 
-Em `%APPDATA%\pascom-streaming`: `config.json` (acesso ao Facebook e chaves do YouTube; **não
-compartilhe**), `agenda.db`, `historico.json` e a pasta `logs`. Os logs não contêm chaves,
+Em `%APPDATA%\pascom-streaming`: `config.json` (acesso ao Facebook, chaves do YouTube, cliente
+e login do Google; **não compartilhe**), `agenda.db`, `historico.json` e a pasta `logs`. Os logs não contêm chaves,
 tokens ou endereços de envio. Enquanto um terço está no ar, o endereço de envio aparece na
 linha de comando do ffmpeg para quem usa o Gerenciador de Tarefas deste computador.
 
@@ -182,3 +281,14 @@ linha de comando do ffmpeg para quem usa o Gerenciador de Tarefas deste computad
 | Preparo com "erro" | Confira o arquivo e o espaço em disco; feche e abra o programa para tentar de novo |
 | `perdido: O programa estava fechado no horário` | Deixe o programa aberto |
 | Live do Facebook continua aberta | Abra o programa com internet (ele tenta encerrar) ou encerre pela Página |
+| "Este cliente é do tipo Aplicativo da Web" ou "não é um cliente OAuth do tipo App para computador" | Crie o cliente como **App para computador** e baixe o JSON |
+| "O Google recusou o cliente OAuth" | Importe de novo o JSON; se a chave secreta foi trocada ou o cliente apagado, baixe um novo |
+| `access_denied` no navegador | Em **Em teste**, inclua o e-mail em **Usuários de teste** |
+| "Faltou marcar a permissão do YouTube" | Entre de novo e marque a caixa da permissão |
+| Pede para entrar toda semana | O app está **Em teste**; mude para **Em produção** (seção 6) e entre de novo |
+| "O login demorou demais" | Clique de novo em **Entrar com Google**; se o navegador não voltar, verifique se o antivírus bloqueia `127.0.0.1` |
+| "A API... não está ativada" | Ative a **YouTube Data API v3** no mesmo projeto do cliente |
+| `liveStreamingNotEnabled` / canal não habilitado | Ative em YouTube Studio > Criar > Transmitir ao vivo (até 24 h) |
+| "Cota diária ... esgotada" | Aguarde a renovação ou divida a programação em dias diferentes |
+| Lista de chaves vazia, ou lives no canal errado | Entre de novo escolhendo o canal certo |
+| Live marcada **Já existe** depois de uma falha de rede | Ela foi criada; confira no Studio se está com a chave, a miniatura e as playlists |

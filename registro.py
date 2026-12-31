@@ -6,7 +6,15 @@ from logging.handlers import RotatingFileHandler
 
 _URL = re.compile(r"(?i)\b(rtmps?)://\S+")
 _PARAMETRO = re.compile(
-    r"(?i)\b(access_token|client_secret|fb_exchange_token|input_token)=[^&\s\"']+")
+    r"(?i)\b(access_token|client_secret|fb_exchange_token|input_token|refresh_token|id_token"
+    r"|code_verifier|code)=[^&\s\"']+")
+# Os mesmos nomes em JSON ou no repr de um dicionário.
+_CAMPO = re.compile(
+    r"""(?i)(["'](?:access_token|refresh_token|client_secret|id_token|token_pagina)["']"""
+    r"""\s*:\s*)(["'])(?:(?!\2).)*\2""")
+# Tokens de acesso, de renovação e chaves secretas do Google; cabeçalho Authorization.
+_TOKEN_GOOGLE = re.compile(r"\bya29\.[\w.-]+|\b1//[\w-]{10,}|\bGOCSPX-[\w-]+")
+_BEARER = re.compile(r"\b(Bearer)\s+[\w.~+/=-]{8,}")
 _TOKEN_META = re.compile(r"\bEAA[A-Za-z0-9]{10,}")
 _segredos = set()
 
@@ -21,6 +29,9 @@ def ocultar(texto):
         texto = texto.replace(segredo, "***")
     texto = _URL.sub(r"\1://***", texto)
     texto = _PARAMETRO.sub(r"\1=***", texto)
+    texto = _CAMPO.sub(r"\1\2***\2", texto)
+    texto = _BEARER.sub(r"\1 ***", texto)
+    texto = _TOKEN_GOOGLE.sub("***", texto)
     return _TOKEN_META.sub("***", texto)
 
 

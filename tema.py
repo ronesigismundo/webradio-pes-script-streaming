@@ -63,6 +63,25 @@ def imagem(widget, caminho):
         return None
 
 
+def ajustar_larguras(disponivel, colunas):
+    """Larguras para caber em `disponivel`; `colunas` traz pares (largura, mínimo).
+
+    A sobra vai para a última coluna. Faltando espaço, cada uma cede na proporção do que tem
+    acima do mínimo.
+
+    >>> ajustar_larguras(150, [(100, 50), (100, 100)])
+    [50, 100]
+    """
+    total = sum(largura for largura, _ in colunas)
+    if disponivel >= total:
+        larguras = [largura for largura, _ in colunas]
+        larguras[-1] += disponivel - total
+        return larguras
+    folga = sum(largura - minimo for largura, minimo in colunas)
+    parte = min(1.0, (total - disponivel) / folga) if folga else 0
+    return [round(largura - (largura - minimo) * parte) for largura, minimo in colunas]
+
+
 def _criar_marcas(raiz, estilo):
     """Caixa de seleção com "visto"; a do tema clam desenha um X, que parece erro."""
     if "Marca.indicator" in estilo.element_names():
@@ -144,6 +163,23 @@ def aplicar(raiz):
     estilo.configure("Treeview.Heading", background="#ebe8e4", font=fonte(10, "bold"),
                      padding=(p(6), p(6)), relief="flat")
     estilo.map("Treeview", background=[("selected", SELECAO)], foreground=[("selected", TEXTO)])
+
+    # Abas principais e, dentro da aba do YouTube, as etapas.
+    for nome, tamanho, folga in (("TNotebook", 11, (18, 6)), ("Sub.TNotebook", 10, (12, 4))):
+        estilo.configure(nome, background=FUNDO, borderwidth=0,
+                         tabmargins=(p(16), p(2), p(16), 0))
+        aba = f"{nome}.Tab"
+        estilo.configure(aba, padding=(p(folga[0]), p(folga[1])), background="#e6e3df",
+                         foreground=SUAVE, font=fonte(tamanho, "bold"), focuscolor=VINHO)
+        estilo.map(aba, background=[("selected", BRANCO), ("active", "#efedea")],
+                   foreground=[("selected", VINHO)], expand=[("selected", (0, 0, 0, 0))],
+                   padding=[("selected", (p(folga[0]), p(folga[1])))])  # o clam encolhe a ativa
+    estilo.configure("Horizontal.TProgressbar", background=VINHO, troughcolor=BRANCO,
+                     bordercolor=BORDA, lightcolor=VINHO, darkcolor=VINHO)
+    estilo.configure("TCombobox", fieldbackground=BRANCO, padding=(p(6), p(3)))
+    estilo.map("TCombobox", fieldbackground=[("readonly", BRANCO)],
+               bordercolor=[("focus", VINHO)], selectbackground=[("readonly", BRANCO)],
+               selectforeground=[("readonly", TEXTO)])
 
     # Enter também aciona o botão que está com o foco.
     raiz.bind_class("TButton", "<Return>", lambda evento: evento.widget.invoke())

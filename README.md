@@ -27,6 +27,10 @@ no fim. A instalação está em [SETUP_WINDOWS.md](SETUP_WINDOWS.md).
 | `Agendador.pyw`, `painel.py` | Agendador de Terços ao Vivo: abertura e tela |
 | `agenda.py`, `transmissor.py`, `transmissao.py`, `preparo.py` | Agenda, disparo, envio e conversão |
 | `midia.py`, `processos.py` | Comandos e execução do ffmpeg |
+| `youtube/regras.py` | Aba **Programar transmissão**: modelos `.json`, datas, validações e ordem cronológica |
+| `youtube/login.py`, `youtube/api.py` | Login Google (loopback com PKCE) e YouTube Data API |
+| `youtube/publicacao.py`, `youtube/miniatura.py` | Publicação, organização de playlist e miniaturas |
+| `youtube/tela*.py`, `youtube/widgets.py`, `youtube/tarefas.py` | Telas da aba e trabalho em segundo plano |
 | `configuracao.py`, `registro.py`, `trava.py`, `caminhos.py` | Configuração, log, travas e caminhos |
 | `textos/` | Título (1ª linha) e descrição de cada terço, com `{data}`, `{misterio}` e `{pessoa}` |
 

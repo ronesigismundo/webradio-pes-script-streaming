@@ -11,6 +11,9 @@ RECURSOS = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 TEXTOS = RECURSOS / "textos"
 LOGO = RECURSOS / "recursos" / "logo-pes-branco.png"
 ICONE = RECURSOS / "recursos" / "icone.png"
+# Ícone oficial do YouTube (uso pequeno), para escala normal e para 125% ou mais.
+ICONE_YOUTUBE = RECURSOS / "recursos" / "youtube.png"
+ICONE_YOUTUBE_GRANDE = RECURSOS / "recursos" / "youtube-grande.png"
 LANCADOR = RECURSOS / "Agendador.pyw"
 
 

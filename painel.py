@@ -27,6 +27,8 @@ import tema
 import trava
 import transmissor
 from live_facebook import descrever
+from tema import ajustar_larguras
+from youtube.tela import AbaYouTube
 
 NOME = "Agendador de Terços ao Vivo"
 ATUALIZAR_MS = 1000
@@ -34,6 +36,8 @@ ESPERA_FECHAR = 40          # pelo fim da transmissão e da live
 ESPERA_FIM_DE_SESSAO = 8    # o Windows não espera muito mais que isso
 DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 ATALHOS_DE_PERIODO = ("Esta semana", "Este mês", "Próximo mês")
+EXPLICACAO_PROGRAMACAO = ("Aqui você agenda as transmissões dos terços: no horário programado, "
+                         "cada uma entra ao vivo sozinha, com este programa aberto.")
 ORIENTACAO_VAZIA = ("Nenhum terço agendado.\n\nEscolha o período e os terços acima e clique em "
                     "\"Gerar agendamentos\".")
 PASTAS = ("misericordia", "mariano/gozosos", "mariano/dolorosos", "mariano/gloriosos",
@@ -53,25 +57,6 @@ def periodo(atalho, hoje):
         inicio = (hoje.replace(day=1) + timedelta(days=32)).replace(day=1)
     fim = (inicio.replace(day=1) + timedelta(days=32)).replace(day=1) - timedelta(days=1)
     return inicio, fim
-
-
-def ajustar_larguras(disponivel, colunas):
-    """Larguras para caber em `disponivel`; `colunas` traz pares (largura, mínimo).
-
-    A sobra vai para a última coluna. Faltando espaço, cada uma cede na proporção do que tem
-    acima do mínimo.
-
-    >>> ajustar_larguras(150, [(100, 50), (100, 100)])
-    [50, 100]
-    """
-    total = sum(largura for largura, _ in colunas)
-    if disponivel >= total:
-        larguras = [largura for largura, _ in colunas]
-        larguras[-1] += disponivel - total
-        return larguras
-    folga = sum(largura - minimo for largura, minimo in colunas)
-    parte = min(1.0, (total - disponivel) / folga) if folga else 0
-    return [round(largura - (largura - minimo) * parte) for largura, minimo in colunas]
 
 
 def linha_do_item(item, preparos):
@@ -267,9 +252,8 @@ class Painel:
         raiz.geometry(f"{largura}x{altura}")
         raiz.minsize(min(largura, tema.px(raiz, 1000)), min(altura, tema.px(raiz, 600)))
         self._montar_cabecalho()
-        corpo = ttk.Frame(raiz, padding=(tema.px(raiz, 16), tema.px(raiz, 12)))
-        corpo.pack(fill="both", expand=True)
-        self._montar_destaque(corpo)
+        self._montar_destaque()
+        corpo = self._montar_abas()
         self._montar_programacao(corpo)
         self._montar_lista(corpo)
         self._montar_configuracoes()
@@ -323,10 +307,32 @@ class Painel:
         self.data = tema.rotulo(relogio, "", 9, cor=tema.BRANCO, fundo=tema.VINHO)
         self.data.pack()
 
-    def _montar_destaque(self, corpo):
+    def _montar_abas(self):
+        """Cria as duas abas; devolve o corpo da primeira."""
         p = self._p
-        self.destaque = self._cartao(corpo)
-        self.destaque.pack(fill="x")
+        self.abas = ttk.Notebook(self.raiz)
+        self.abas.pack(fill="both", expand=True, pady=(p(4), 0))
+        corpo = ttk.Frame(self.abas, padding=(p(16), p(8), p(16), p(10)))
+        ttk.Label(corpo, text=EXPLICACAO_PROGRAMACAO, style="Suave.TLabel").pack(anchor="w")
+        self.abas.add(corpo, text="Programação")
+        arquivo = caminhos.ICONE_YOUTUBE if p(100) < 120 else caminhos.ICONE_YOUTUBE_GRANDE
+        self.icone_youtube = tema.imagem(self.raiz, arquivo)
+        self.aba_youtube = AbaYouTube(self.abas, dialogo, self.icone_youtube)
+        opcoes = ({"image": self.icone_youtube, "compound": "left"}
+                  if self.icone_youtube else {})
+        self.abas.add(self.aba_youtube, text=" Programar transmissão", **opcoes)
+        self.abas.bind("<<NotebookTabChanged>>", lambda _: self._ao_mudar_aba())
+        return corpo
+
+    def _ao_mudar_aba(self):
+        if self.abas.select() == str(self.aba_youtube):
+            self.aba_youtube.ao_abrir()
+
+    def _montar_destaque(self):
+        p = self._p
+        # Fixo acima das abas: próximo terço, NO AR, botão de parar e avisos.
+        self.destaque = self._cartao(self.raiz)
+        self.destaque.pack(fill="x", padx=p(16), pady=(p(10), 0))
         # Próximo terço
         self.cartao_proximo = tk.Frame(self.destaque, bg=tema.BRANCO)
         tk.Frame(self.cartao_proximo, bg=tema.VINHO, width=p(6)).pack(side="left", fill="y")
@@ -368,8 +374,8 @@ class Painel:
 
     def _montar_programacao(self, corpo):
         p = self._p
-        cartao = self._cartao(corpo, padx=p(16), pady=p(10))
-        cartao.pack(fill="x", pady=p(10))
+        cartao = self._cartao(corpo, padx=p(16), pady=p(8))
+        cartao.pack(fill="x", pady=p(8))
         datas = tk.Frame(cartao, bg=tema.BRANCO)
         datas.pack(fill="x")
         hoje = date.today()
@@ -692,17 +698,21 @@ class Painel:
     def _fechar(self):
         if self.fechando:
             return
-        texto = aviso_ao_fechar(self.agenda.listar(), datetime.now())
+        texto = "\n\n".join(filter(None, (aviso_ao_fechar(self.agenda.listar(), datetime.now()),
+                                           self.aba_youtube.aviso_ao_fechar())))
+        if texto and not texto.endswith("?"):
+            texto += "\n\nFechar mesmo assim?"
         if texto and not dialogo(self.raiz, "Fechar o programa", texto, confirmar=True):
             return
         self.fechando = True
+        self.aba_youtube.encerrar()
         self.motor.fechar()
         self.estado.configure(text="Encerrando, aguarde...")
         self.parar.configure(state="disabled")
         self._esperar_motor(datetime.now() + timedelta(seconds=ESPERA_FECHAR))
 
     def _esperar_motor(self, prazo):
-        if self.motor.aguardar(0) or datetime.now() > prazo:
+        if (self.motor.aguardar(0) and self.aba_youtube.parado()) or datetime.now() > prazo:
             self.raiz.destroy()
         else:
             self.raiz.after(200, self._esperar_motor, prazo)
@@ -711,6 +721,7 @@ class Painel:
         """Síncrono: ao retornar, o Windows pode matar o programa.
 
         O programa continua aberto, caso a saída do Windows seja cancelada.
+        Uma publicação no YouTube não é esperada: o Windows dá pouco tempo.
         """
         if not self._algo_aberto():
             return
