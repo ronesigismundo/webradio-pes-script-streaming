@@ -108,7 +108,7 @@ das 18h.
 
 1. Abra o programa e deixe-o aberto (pode minimizar). Ele não abre sozinho com o Windows:
    depois de reiniciar o computador, abra-o de novo.
-2. Escolha o período (há atalhos para **Esta semana**, **Este mês** e **Próximo mês**), os
+2. Escolha o período digitando as datas ou clicando no botão do calendário (há atalhos para **Esta semana**, **Este mês** e **Próximo mês**), os
    terços e os horários e clique em **Gerar agendamentos**.
 3. Confira a lista. Selecione itens (Ctrl ou Shift) para **Excluir**; selecione um para
    **Trocar gravação**. Só aparecem as gravações da pasta certa.
@@ -231,7 +231,8 @@ miniaturas) e ter ao menos uma chave de transmissão.
 ### 1. Modelos e datas
 
 Clique em **Carregar modelos (.json)** (são os mesmos arquivos da extensão; vários de uma
-vez). Para cada um, informe data inicial e final (dd/mm/aaaa), dias da semana e horário.
+vez). Para cada um, informe data inicial e final (digite em dd/mm/aaaa ou
+clique no botão do calendário), dias da semana e horário.
 Confira a **chave de transmissão**, já escolhida pelo nome que está no modelo, e as playlists
 (marcada = entra na ordem de data e hora). Clique em **Gerar grade de lives**.
 

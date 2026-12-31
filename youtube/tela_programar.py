@@ -2,9 +2,11 @@
 import os
 import re
 import tkinter as tk
+from datetime import date
 from tkinter import filedialog, ttk
 
 import agenda as ag
+import calendario
 import tema
 from youtube import publicacao, regras
 from youtube.widgets import Mensagem, Rolagem
@@ -110,6 +112,11 @@ class PaginaModelos(Rolagem):
         self.atualizar_streams()
         self.atualizar_controles()
 
+    @staticmethod
+    def _minimo_final(programa):
+        inicial = programa.data_inicial
+        return max(date.fromisoformat(inicial) if inicial else date.min, date.today())
+
     def _cartao(self, programa):
         p = self.app.px
         cartao = tk.Frame(self.cartoes, bg=tema.BRANCO, highlightbackground=tema.BORDA,
@@ -132,10 +139,10 @@ class PaginaModelos(Rolagem):
         tema.rotulo(topo, f"  ({programa.arquivo})", 9, cor=tema.SUAVE).pack(side="left")
 
         datas = linha()
-        for rotulo, atributo, largura, converter in (
-                ("Data inicial", "data_inicial", 11, data_iso),
-                ("Data final", "data_final", 11, data_iso),
-                ("Horário", "horario", 6, hora_normalizada)):
+        for rotulo, atributo, converter in (
+                ("Data inicial", "data_inicial", data_iso),
+                ("Data final", "data_final", data_iso),
+                ("Horário", "horario", hora_normalizada)):
             valor = getattr(programa, atributo)
             if converter is data_iso:
                 valor = regras.formatar_data_br(valor)
@@ -143,8 +150,13 @@ class PaginaModelos(Rolagem):
             variavel.trace_add("write", lambda *_, v=variavel, a=atributo, c=converter:
                                setattr(programa, a, c(v.get())))
             texto(datas, rotulo)
-            ttk.Entry(datas, textvariable=variavel, width=largura).pack(side="left",
-                                                                        padx=(0, p(16)))
+            if converter is data_iso:
+                minimo = (date.today if atributo == "data_inicial"
+                          else lambda: self._minimo_final(programa))
+                campo = calendario.CampoData(datas, variavel, minimo)
+            else:
+                campo = ttk.Entry(datas, textvariable=variavel, width=6)
+            campo.pack(side="left", padx=(0, p(16)))
         texto(datas, "(datas em dd/mm/aaaa)", foreground=tema.SUAVE)
 
         dias = linha()

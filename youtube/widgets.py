@@ -6,6 +6,7 @@ import tema
 
 CORES_DE_MENSAGEM = {"info": tema.SUAVE, "ok": "#1b5e20", "erro": "#9b1c00",
                      "aviso": "#8a3b00"}
+CONFERIR_ALTURA_MS = 200
 # Widgets que têm rolagem própria (ou mudam de valor com a roda do mouse).
 COM_ROLAGEM_PROPRIA = ("Treeview", "Text", "Listbox", "TCombobox")
 
@@ -29,16 +30,30 @@ class Rolagem(ttk.Frame):
         self._janela = self.tela.create_window(0, 0, anchor="nw", window=self.corpo)
         self.tela.bind("<Configure>", lambda _: self.ajustar())
         self.corpo.bind("<Configure>", lambda _: self.after_idle(self.ajustar))
-        # O tamanho pedido muda sem que o quadro mude: confere a cada exibição.
         self.bind("<Map>", lambda _: self.after_idle(self.ajustar))
+        self._pedida = 0
+        self._vigia = None
+        self.bind("<Destroy>", self._ao_destruir)
+        self._vigiar()
         self.bind("<Enter>", lambda _: self._roda(True))
         self.bind("<Leave>", lambda _: self._roda(False))
+
+    def _vigiar(self):
+        """O conteúdo pode crescer sem que o quadro mude de tamanho, e o Tk não avisa."""
+        self._vigia = self.after(CONFERIR_ALTURA_MS, self._vigiar)
+        if self.winfo_ismapped() and self.corpo.winfo_reqheight() != self._pedida:
+            self.ajustar()
+
+    def _ao_destruir(self, evento):
+        if evento.widget is self and self._vigia:
+            self.after_cancel(self._vigia)
+            self._vigia = None
 
     def ajustar(self):
         if not self.winfo_exists():
             return
         largura, altura = self.tela.winfo_width(), self.tela.winfo_height()
-        pedida = self.corpo.winfo_reqheight()
+        pedida = self._pedida = self.corpo.winfo_reqheight()
         total = max(altura, pedida)
         self.tela.itemconfigure(self._janela, width=largura, height=total)
         self.tela.configure(scrollregion=(0, 0, largura, total))

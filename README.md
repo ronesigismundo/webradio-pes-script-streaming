@@ -31,6 +31,7 @@ no fim. A instalação está em [SETUP_WINDOWS.md](SETUP_WINDOWS.md).
 | `youtube/login.py`, `youtube/api.py` | Login Google (loopback com PKCE) e YouTube Data API |
 | `youtube/publicacao.py`, `youtube/miniatura.py` | Publicação, organização de playlist e miniaturas |
 | `youtube/tela*.py`, `youtube/widgets.py`, `youtube/tarefas.py` | Telas da aba e trabalho em segundo plano |
+| `calendario.py`, `tema.py` | Campo de data com calendário; cores, fontes e estilos |
 | `configuracao.py`, `registro.py`, `trava.py`, `caminhos.py` | Configuração, log, travas e caminhos |
 | `textos/` | Título (1ª linha) e descrição de cada terço, com `{data}`, `{misterio}` e `{pessoa}` |
 

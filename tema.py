@@ -164,6 +164,8 @@ def aplicar(raiz):
                      padding=(p(6), p(6)), relief="flat")
     estilo.map("Treeview", background=[("selected", SELECAO)], foreground=[("selected", TEXTO)])
 
+    estilo.configure("Data.TButton", padding=(p(5), 0))
+
     # Abas principais e, dentro da aba do YouTube, as etapas.
     for nome, tamanho, folga in (("TNotebook", 11, (18, 6)), ("Sub.TNotebook", 10, (12, 4))):
         estilo.configure(nome, background=FUNDO, borderwidth=0,

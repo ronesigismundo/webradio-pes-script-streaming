@@ -16,6 +16,7 @@ from pathlib import Path
 from tkinter import filedialog, ttk
 
 import agenda as ag
+import calendario
 import caminhos
 import configuracao
 import facebook_api as fb
@@ -381,10 +382,11 @@ class Painel:
         hoje = date.today()
         self.de = tk.StringVar(value=f"{hoje:%d/%m/%Y}")
         self.ate = tk.StringVar(value=f"{hoje + timedelta(days=6):%d/%m/%Y}")
-        for texto, variavel in (("De", self.de), ("Até", self.ate)):
+        for texto, variavel, minimo in (("De", self.de, date.today),
+                                        ("Até", self.ate, self._minimo_ate)):
             ttk.Label(datas, text=texto, style="Cartao.TLabel").pack(side="left")
-            ttk.Entry(datas, textvariable=variavel, width=11).pack(side="left",
-                                                                   padx=(p(6), p(14)))
+            calendario.CampoData(datas, variavel, minimo).pack(side="left",
+                                                               padx=(p(6), p(14)))
         for atalho in ATALHOS_DE_PERIODO:
             ttk.Button(datas, text=atalho, command=lambda a=atalho: self._definir_periodo(a)
                        ).pack(side="left", padx=(0, p(6)))
@@ -510,6 +512,9 @@ class Painel:
         janela.deiconify()
         janela.lift()
         janela.focus_set()
+
+    def _minimo_ate(self):
+        return max(calendario.ler_ou_nada(self.de.get()) or date.min, date.today())
 
     def _definir_periodo(self, atalho):
         de, ate = periodo(atalho, date.today())
