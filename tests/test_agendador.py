@@ -217,6 +217,19 @@ class TesteTransmissao(unittest.TestCase):
     def terminar(self, nome, codigo=0):
         self.processos[nome][-1].fim = codigo
 
+    def test_tempo_ate_o_fim_do_video(self):
+        self.assertEqual(self.t.tempos(), (0, 100))
+        self.t.tick()
+        self.passo(20)
+        decorrido, restante = self.t.tempos()
+        self.assertEqual((decorrido, restante), (20, 80))
+        self.passo(90)
+        self.assertEqual(self.t.tempos()[1], 0)
+        self.t.duracao = 2 * tx.DURACAO_MAXIMA  # será cortado no limite
+        self.assertEqual(sum(self.t.tempos()), tx.DURACAO_MAXIMA)
+        self.t.duracao = None
+        self.assertIsNone(self.t.tempos()[1])
+
     def test_queda_de_um_destino_reconecta_do_ponto_atual(self):
         for nome, outro in (("Facebook", "YouTube"), ("YouTube", "Facebook")):
             with self.subTest(nome):
@@ -958,6 +971,19 @@ class TestePainel(Base):
                 self.assertRaises(RuntimeError):
             self.p._confirmar_atrasado()
         self.assertFalse(self.p.perguntando)
+
+    def test_contagem_regressiva_no_ar(self):
+        item = self.atrasado()
+        self.agenda.reivindicar(item.id)
+        for situacao, esperado in (
+                ((False, 0, {}, 890), ("", "")),
+                ((True, 60, {}, 830.4), ("termina em", "13:50")),
+                ((True, 890, {}, 0), ("", "encerrando")),
+                ((True, 60, {}, None), ("", ""))):
+            self.motor.situacao = situacao
+            self.p._mostrar_destaque(self.agenda.listar(), datetime.now())
+            self.assertEqual((self.p.no_ar_rotulo.cget("text"),
+                              self.p.no_ar_contagem.cget("text")), esperado)
 
     def test_fechar_no_ar_pede_confirmacao(self):
         self.agenda.reivindicar(self.atrasado().id)

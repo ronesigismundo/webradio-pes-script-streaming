@@ -338,7 +338,7 @@ class Transmissor:
             self.sem_gravar.pop(0)
 
     def estado(self):
-        """Resumo do envio em curso para a tela: (no ar, segundos, {destino: situação})."""
+        """Resumo do envio em curso para a tela: (no ar, segundos, {destino: situação}, restante)."""
         if not self.atual:
             return None
         destinos = {}
@@ -353,8 +353,8 @@ class Transmissor:
                 destinos[d.nome] = "no ar" if d.processo and d.caiu_em is None else "reconectando"
         if self.tentar_live_em is not None:
             destinos["Facebook"] = "aguardando conexão"
-        decorrido = self.relogio() - self.atual.inicio if self.atual.no_ar else 0
-        return self.atual.no_ar, decorrido, destinos
+        decorrido, restante = self.atual.tempos()
+        return self.atual.no_ar, decorrido, destinos, restante
 
     # -- Facebook -------------------------------------------------------------
 

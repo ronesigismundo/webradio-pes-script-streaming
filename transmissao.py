@@ -57,6 +57,13 @@ class Transmissao:
     def terminada(self):
         return all(d.encerrado for d in self.destinos)
 
+    def tempos(self):
+        """(segundos no ar, segundos até o fim); o segundo é None sem a duração do vídeo."""
+        decorrido = self.relogio() - self.inicio if self.no_ar else 0
+        if not self.duracao:
+            return decorrido, None
+        return decorrido, max(0, min(self.duracao, DURACAO_MAXIMA) - decorrido)
+
     def tick(self):
         agora = self.relogio()
         if agora - self.inicio >= DURACAO_MAXIMA and not self.terminada:

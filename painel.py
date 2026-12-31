@@ -175,6 +175,15 @@ def texto_do_relogio(agora):
     return f"{agora:%H:%M:%S}", f"{DIAS[agora.weekday()]}, {agora:%d/%m/%Y}"
 
 
+def contagem_do_fim(restante):
+    """(rótulo, contagem) do que falta para o vídeo acabar; vazios se não se sabe."""
+    if restante is None:
+        return "", ""
+    if restante < 1:
+        return "", "encerrando"
+    return "termina em", relogio_decorrido(restante)
+
+
 def aviso_ao_fechar(itens, agora):
     """Texto da confirmação para fechar; vazio se não há o que perder."""
     if any(i.situacao == ag.TRANSMITINDO for i in itens):
@@ -356,6 +365,12 @@ class Painel:
                                 style="Parar.TButton", command=self._parar)
         self.parar.pack(side="right")
         escuro = {"fundo": tema.MARINHO}
+        contagem = tk.Frame(self.cartao_no_ar, bg=tema.MARINHO, padx=p(24))
+        contagem.pack(side="right")
+        self.no_ar_rotulo = tema.rotulo(contagem, "", 9, cor=tema.BRANCO, **escuro)
+        self.no_ar_rotulo.pack(anchor="e")
+        self.no_ar_contagem = tema.rotulo(contagem, "", 22, "bold", cor=tema.AMARELO, **escuro)
+        self.no_ar_contagem.pack(anchor="e")
         linha = tk.Frame(self.cartao_no_ar, bg=tema.MARINHO)
         linha.pack(anchor="w")
         self.no_ar_selo = tema.rotulo(linha, "● NO AR", 17, "bold", cor=tema.AMARELO, **escuro)
@@ -770,10 +785,13 @@ class Painel:
             self.cartao_proximo.pack_forget()
             self.cartao_no_ar.pack(fill="x", before=self.faixa_obs
                                    if self.faixa_obs.winfo_manager() else None)
-            conectado, decorrido, destinos = getattr(self.motor, "situacao", None) or (False, 0,
-                                                                                       {})
+            conectado, decorrido, destinos, restante = (
+                getattr(self.motor, "situacao", None) or (False, 0, {}, None))
             self.no_ar_selo.configure(text="● NO AR" if conectado else "● CONECTANDO")
             self.no_ar_tempo.configure(text=relogio_decorrido(decorrido) if conectado else "")
+            rotulo, contagem = contagem_do_fim(restante if conectado else None)
+            self.no_ar_rotulo.configure(text=rotulo)
+            self.no_ar_contagem.configure(text=contagem)
             titulo = cartao_do_proximo(no_ar, agora)[0]
             self.no_ar_titulo.configure(text=f"{titulo}  ·  {Path(no_ar.gravacao).name}")
             self.no_ar_destinos.configure(text="      ".join(

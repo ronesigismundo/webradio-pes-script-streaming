@@ -117,7 +117,8 @@ O relógio no alto, à direita, mostra a hora e a data do computador, que são a
 usa para iniciar os terços. Se estiverem erradas, acerte o relógio do Windows.
 
 O cartão no alto mostra o próximo terço e quanto falta. Durante a transmissão ele fica
-azul-marinho, com **NO AR**, o tempo decorrido e a situação do YouTube e do Facebook, e o botão **Parar transmissão** encerra tudo, sem retomar.
+azul-marinho, com **NO AR**, o tempo decorrido, a situação do YouTube e do Facebook e uma contagem
+regressiva até o fim do vídeo. O botão **Parar transmissão** encerra tudo, sem retomar.
 
 ### Gerar de novo
 
