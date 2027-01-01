@@ -3,6 +3,7 @@ import logging
 import os
 import subprocess
 import threading
+from functools import lru_cache
 from pathlib import Path
 
 import caminhos
@@ -47,6 +48,20 @@ def capturar(comando, limite=300, prioridade=PRIORIDADE_CONVERSAO, **opcoes):
     if processo.returncode:
         raise subprocess.CalledProcessError(processo.returncode, Path(comando[0]).name)
     return saida
+
+
+@lru_cache(maxsize=4)
+def _opcoes_do_ffmpeg(ffmpeg, _modificado):
+    return capturar([ffmpeg, "-hide_banner", "-h", "long"], 10, PRIORIDADE_ENVIO)
+
+
+def ffmpeg_aceita(ffmpeg, opcao):
+    """Se a versão instalada conhece a opção; na dúvida, False. Consulta uma vez por versão."""
+    try:
+        ajuda = _opcoes_do_ffmpeg(str(ffmpeg), Path(ffmpeg).stat().st_mtime_ns)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return f"-{opcao} " in ajuda
 
 
 def obs_aberto():

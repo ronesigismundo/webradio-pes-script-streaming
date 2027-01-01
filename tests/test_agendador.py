@@ -241,7 +241,7 @@ class TesteTransmissao(unittest.TestCase):
                 self.assertEqual(len(self.processos[nome]), 2)
                 self.assertEqual(len(self.processos[outro]), 1)
                 self.assertFalse(self.processos[outro][0].parado)
-                self.assertAlmostEqual(self.processos[nome][1].posicao, 26, delta=2)
+                self.assertAlmostEqual(self.processos[nome][1].posicao, 22, delta=1)
                 self.passo(70)
                 self.terminar("YouTube")
                 self.terminar("Facebook")
@@ -262,12 +262,36 @@ class TesteTransmissao(unittest.TestCase):
         self.passo(1)
         self.assertEqual(self.t.resumo(), (True, "YouTube: completo; Facebook: não conectou"))
 
-    def test_processo_parado_e_reiniciado(self):
+    def test_envio_travado_volta_em_poucos_segundos(self):
         self.t.tick()
         self.passo(10)
-        self.passo(tx.SEM_AVANCO + 7, ativos=("YouTube",))
+        self.passo(tx.SEM_AVANCO_NO_AR, ativos=("YouTube",))
+        self.assertFalse(self.processos["Facebook"][0].parado)
+        self.passo(2, ativos=("YouTube",))
         self.assertTrue(self.processos["Facebook"][0].parado)
         self.assertEqual(len(self.processos["Facebook"]), 2)
+        self.assertEqual(len(self.processos["YouTube"]), 1)
+        with self.assertLogs(level="INFO") as log:
+            self.passo(4)
+        self.assertIn("Facebook voltou ao ar", log.output[0])
+
+    def test_quem_ainda_conecta_tem_mais_tempo(self):
+        self.t.tick()
+        self.passo(tx.SEM_AVANCO - 1, ativos=("YouTube",))
+        self.assertFalse(self.processos["Facebook"][0].parado)
+        self.passo(4, ativos=("YouTube",))
+        self.assertEqual(len(self.processos["Facebook"]), 2)
+
+    def test_quedas_espacadas_nao_esgotam_as_tentativas(self):
+        self.t.duracao = None
+        self.t.tick()
+        quedas = len(tx.PAUSAS_RECONEXAO) + 3
+        for _ in range(quedas):
+            self.passo(tx.ESTAVEL + 5)
+            self.terminar("Facebook", 1)
+            self.passo(3)
+        self.assertEqual(len(self.processos["Facebook"]), quedas + 1)
+        self.assertFalse(self.t.destinos[1].desistiu)
 
     def test_fim_do_video_vale_mesmo_com_erro_ou_travado_no_fechamento(self):
         self.t.tick()
@@ -1156,8 +1180,27 @@ class TesteMidia(unittest.TestCase):
         self.assertEqual(comando[comando.index("-ss") + 1], "12.3")
         for esperado in ("-re", "-nostdin"):
             self.assertIn(esperado, comando)
+        self.assertNotIn("-readrate_catchup", comando)
+        rapido = midia.comando_envio("ffmpeg", "a.mp4", "rtmps://x/k", recuperar=True)
+        self.assertLess(rapido.index("-readrate_catchup"), rapido.index("-i"))
         conversao = midia.comando_conversao("ffmpeg", "a.mp4", "b.parcial", INFO)
         self.assertEqual(conversao.count("-i"), 1)
+        for opcao in ("-b:v", "-minrate", "-maxrate"):
+            self.assertEqual(conversao[conversao.index(opcao) + 1], "4000k")
+        self.assertNotIn("-crf", conversao)
+
+    def test_consulta_as_opcoes_do_ffmpeg_sem_falhar(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            ffmpeg = Path(pasta) / "ffmpeg"
+            self.assertFalse(processos.ffmpeg_aceita(ffmpeg, "readrate_catchup"))
+            ffmpeg.touch()
+            with patch.object(processos, "capturar", side_effect=OSError):
+                self.assertFalse(processos.ffmpeg_aceita(ffmpeg, "readrate_catchup"))
+            ajuda = "-readrate <speed>  x\n-readrate_catchup <speed>  y\n"
+            with patch.object(processos, "capturar", return_value=ajuda) as consulta:
+                self.assertTrue(processos.ffmpeg_aceita(ffmpeg, "readrate_catchup"))
+                self.assertFalse(processos.ffmpeg_aceita(ffmpeg, "outra"))
+            self.assertEqual(consulta.call_count, 1)
 
     def test_criterios(self):
         self.assertEqual(midia.problemas(INFO), [])
@@ -1273,9 +1316,9 @@ class TestePreparo(Base):
         self.assertNotEqual(arquivo, self.origem)
         self.assertEqual(duracao, INFO.duracao + midia.SEGUNDOS_EXTRAS)
 
-    def test_mudar_os_segundos_extras_refaz_a_copia(self):
+    def test_mudar_os_segundos_extras_ou_a_taxa_refaz_a_copia(self):
         self.preparar()
-        for total, nome in enumerate(("SEGUNDOS_INICIAIS", "SEGUNDOS_FINAIS"), 2):
+        for total, nome in enumerate(("SEGUNDOS_INICIAIS", "SEGUNDOS_FINAIS", "VIDEO_KBPS"), 2):
             with self.subTest(nome), patch.object(midia, nome, 25):
                 self.assertIsNone(self.p.pronto("misericordia/ana.mp4", self.origem))
                 self.assertTrue(self.preparar())

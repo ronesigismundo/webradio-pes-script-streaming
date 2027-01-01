@@ -156,7 +156,9 @@ Dois cliques em um item mostram o motivo completo.
 - **Uma transmissão por vez**, com limite de 60 minutos. Um vídeo cortado pelo limite fica
   como "falhou", com o motivo; a coluna **Preparo do vídeo** avisa antes.
 - **Queda de um destino:** o outro continua. A regra abaixo vale para quem já estava no ar. O programa reconecta no ponto em que a
-  transmissão está (o trecho da queda se perde), até 5 vezes, com pausas crescentes. No
+  transmissão está (o trecho da queda se perde), até 6 vezes seguidas, com pausas crescentes;
+  após 1 minuto estável, a contagem recomeça. Um envio que fica cerca de 6 segundos travado é
+  refeito logo em seguida. No
   Facebook, a mesma live só aceita reconexão por 2 a 3 minutos
   ([Meta](https://developers.facebook.com/docs/live-video-api/support)); o programa desiste
   após 2 minutos e meio e encerra a live, sem parar o YouTube.
@@ -186,6 +188,11 @@ A cópia ganha **10 segundos de imagem parada, sem som, no início e mais 10 no 
 A contagem "termina em" e a coluna **Duração** incluem esses 20 segundos; a duração aparece
 depois que o vídeo é conferido.
 
+A cópia tem **taxa constante de 4000 kbps**, a mesma que o OBS usava aqui, para o envio ser
+regular mesmo com a imagem quase parada. Ela ocupa cerca de **31 MB por minuto** (470 MB para
+15 minutos, 940 MB para 30), no disco do Windows. Somando os dois destinos, o envio usa cerca de
+8,5 Mbps da internet.
+
 Se chegar o horário sem o preparo:
 
 1. vídeo H.264 (yuv420p) com áudio AAC é enviado como está, sem a imagem parada no início e no fim;
@@ -194,6 +201,19 @@ Se chegar o horário sem o preparo:
 
 Os convertidos ficam em `%LOCALAPPDATA%\pascom-streaming\cache` e podem ser apagados com o
 programa fechado.
+
+### Aba Logs
+
+Mostra o que o programa fez, do mais recente para o mais antigo, e se atualiza sozinha. Avisos
+ficam em amarelo e erros em laranja.
+
+- **Mostrar > Só avisos e erros** esconde as linhas normais.
+- **Dois cliques** em uma linha mostram o texto inteiro.
+- **Copiar** leva as linhas selecionadas (Ctrl ou Shift) ou, sem seleção, todas as da lista, para
+  colar em uma mensagem.
+- **Abrir pasta dos logs** mostra os arquivos. A aba lê os dois mais recentes, até 2000 linhas.
+
+"Facebook voltou ao ar 4 s depois da falha" indica uma queda já resolvida.
 
 ## 6. Preparar o acesso ao YouTube (uma vez)
 

@@ -16,6 +16,11 @@ DIFERENCA_AUDIO_VIDEO = 3.0
 SEGUNDOS_INICIAIS = 10
 SEGUNDOS_FINAIS = 10
 SEGUNDOS_EXTRAS = SEGUNDOS_INICIAIS + SEGUNDOS_FINAIS
+# Taxa constante, como a do OBS: com taxa variável, a imagem quase parada gera picos a cada
+# keyframe e quase nada entre eles. Mudar este valor também refaz as cópias do cache.
+VIDEO_KBPS = 4000
+ESPERA_REDE = 5                   # segundos sem conseguir enviar até o ffmpeg desistir
+RECUPERACAO = 2                   # velocidade do envio para tirar um atraso
 MAXIMO_VIDEO_BPS = 9_000_000
 MAXIMO_AUDIO_BPS = 330_000
 LADO_MAIOR, LADO_MENOR = 1920, 1080
@@ -195,21 +200,28 @@ def comando_conversao(ffmpeg, origem, destino, info):
               ":force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p"
               f",tpad=start_mode=clone:start_duration={SEGUNDOS_INICIAIS}"
               f":stop_mode=clone:stop_duration={SEGUNDOS_FINAIS}")
+    taxa = f"{VIDEO_KBPS}k"
     return [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y",
             "-threads", "2", "-i", str(origem), "-map", "0:v:0", "-map", "0:a:0",
             "-filter_threads", "1", "-vf", filtro, "-fpsmax", "60",
             "-af", f"adelay={SEGUNDOS_INICIAIS * 1000}:all=1,apad=pad_dur={SEGUNDOS_FINAIS}",
             "-c:v", "libx264", "-preset", "veryfast", "-threads", "2",
-            "-crf", "21", "-maxrate", "6000k", "-bufsize", "12000k",
+            "-b:v", taxa, "-minrate", taxa, "-maxrate", taxa, "-bufsize", taxa,
+            "-x264-params", "nal-hrd=cbr", "-fps_mode", "cfr",
             "-force_key_frames", "expr:gte(t,n_forced*2)",
             "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
             "-movflags", "+faststart", "-f", "mp4", str(destino)]
 
 
-def comando_envio(ffmpeg, arquivo, url, posicao=0.0):
-    """Envia o arquivo como está. A única entrada é o arquivo: nenhum dispositivo é aberto."""
+def comando_envio(ffmpeg, arquivo, url, posicao=0.0, recuperar=False):
+    """Envia o arquivo como está. A única entrada é o arquivo: nenhum dispositivo é aberto.
+
+    `recuperar`: tira atrasos depressa; exige um ffmpeg com -readrate_catchup (8.0 ou mais novo).
+    Sem isso, ele recupera só 5% por segundo.
+    """
+    ritmo = ["-re", *(["-readrate_catchup", str(RECUPERACAO)] if recuperar else [])]
     inicio = ["-ss", f"{posicao:.1f}"] if posicao > 0 else []
     return [ffmpeg, "-hide_banner", "-nostdin", "-nostats", "-loglevel", "warning",
-            "-progress", "pipe:1", "-re", *inicio, "-i", str(arquivo),
+            "-progress", "pipe:1", *ritmo, *inicio, "-i", str(arquivo),
             "-map", "0:v:0", "-map", "0:a:0", "-c", "copy",
-            "-rw_timeout", "15000000", "-flvflags", "no_duration_filesize", "-f", "flv", url]
+            "-rw_timeout", str(ESPERA_REDE * 1_000_000), "-flvflags", "no_duration_filesize", "-f", "flv", url]

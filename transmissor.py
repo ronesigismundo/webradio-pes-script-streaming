@@ -178,6 +178,7 @@ class Transmissor:
         if not ffmpeg:
             raise Falha("ffmpeg não encontrado; confira as configurações")
         arquivo, duracao = self._arquivo(config, item, configuracao.localizar_ffprobe(ffmpeg))
+        recuperar = processos.ffmpeg_aceita(ffmpeg, "readrate_catchup")
         destinos = []
         if config.youtube_ativo:
             chave = config.chaves_youtube.get(item.terco, "")
@@ -194,7 +195,7 @@ class Transmissor:
             raise Falha("Nenhum destino disponível. " + "; ".join(self.avisos))
 
         def lancar(destino, posicao):
-            comando = midia.comando_envio(ffmpeg, arquivo, destino.url, posicao)
+            comando = midia.comando_envio(ffmpeg, arquivo, destino.url, posicao, recuperar)
             return self.envio(comando, destino.nome)
 
         self.atual = Transmissao(destinos, lancar, self.relogio, duracao, self.prazo)

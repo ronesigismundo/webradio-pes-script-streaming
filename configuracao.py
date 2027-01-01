@@ -31,6 +31,10 @@ def pasta_cache():
     return (Path(base) / "pascom-streaming" if base else pasta_dados()) / "cache"
 
 
+def arquivo_log():
+    return pasta_dados() / "logs" / "agendador.log"
+
+
 def bruta():
     """Todo o config.json; vazio se ainda não existir."""
     return fb.carregar_config() if fb.caminho_config().exists() else {}

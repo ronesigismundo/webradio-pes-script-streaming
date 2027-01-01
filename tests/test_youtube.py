@@ -823,7 +823,7 @@ class TesteTelas(Pasta):
     def test_abas_textos_e_destaque(self):
         abas = self.p.abas
         self.assertEqual([abas.tab(i, "text").strip() for i in abas.tabs()],
-                         ["Programação", "Programar transmissão"])
+                         ["Programação", "Programar transmissão", "Logs"])
         self.assertTrue(abas.tab(1, "image"))
         self.raiz_tk.update()
         self.assertTrue(self.p.destaque.winfo_manager())

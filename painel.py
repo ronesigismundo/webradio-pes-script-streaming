@@ -29,6 +29,7 @@ import tema
 import trava
 import transmissor
 from live_facebook import descrever
+from tela_logs import AbaLogs
 from tema import ajustar_larguras
 from youtube.tela import AbaYouTube
 
@@ -346,7 +347,7 @@ class Painel:
         self.data.pack()
 
     def _montar_abas(self):
-        """Cria as duas abas; devolve o corpo da primeira."""
+        """Cria as abas; devolve o corpo da primeira."""
         p = self._p
         self.abas = ttk.Notebook(self.raiz)
         self.abas.pack(fill="both", expand=True, pady=(p(4), 0))
@@ -359,6 +360,8 @@ class Painel:
         opcoes = ({"image": self.icone_youtube, "compound": "left"}
                   if self.icone_youtube else {})
         self.abas.add(self.aba_youtube, text=" Programar transmissão", **opcoes)
+        self.aba_logs = AbaLogs(self.abas, configuracao.arquivo_log(), dialogo)
+        self.abas.add(self.aba_logs, text="Logs")
         self.abas.bind("<<NotebookTabChanged>>", lambda _: self._ao_mudar_aba())
         return corpo
 
@@ -927,7 +930,7 @@ def main():
         raiz.title(NOME)
         dialogo(raiz, "Aviso", "O programa já está aberto. Procure-o na barra de tarefas.")
         return 0
-    registro.configurar(pasta / "logs" / "agendador.log")
+    registro.configurar(configuracao.arquivo_log())
     if not processos.proteger_contra_orfaos():
         logging.warning("Não consegui criar o Job Object; um ffmpeg pode sobrar se eu cair")
     banco = pasta / "agenda.db"

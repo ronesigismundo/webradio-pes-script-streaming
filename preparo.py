@@ -21,9 +21,10 @@ ERRO = "erro"
 
 
 def assinatura(arquivo):
-    """Muda com o arquivo e com os segundos extras, para a cópia ser refeita."""
+    """Muda com o arquivo, os segundos extras e a taxa de vídeo, para a cópia ser refeita."""
     estado = Path(arquivo).stat()
-    return f"{estado.st_size}-{estado.st_mtime_ns}-i{midia.SEGUNDOS_INICIAIS}-f{midia.SEGUNDOS_FINAIS}"
+    return (f"{estado.st_size}-{estado.st_mtime_ns}-i{midia.SEGUNDOS_INICIAIS}"
+            f"-f{midia.SEGUNDOS_FINAIS}-v{midia.VIDEO_KBPS}")
 
 
 def nome_no_cache(gravacao, marca):

@@ -6,11 +6,17 @@ lançamento), `codigo()` (None enquanto roda) e `parar()`.
 import logging
 from dataclasses import dataclass
 
+import midia
+
 DURACAO_MAXIMA = 60 * 60
 MINIMO_NO_AR = 3.0       # segundos enviados para considerar o destino no ar
 SEM_AVANCO = 30          # processo parado há tanto tempo é reiniciado
+# O mesmo, para quem já estava enviando: quem assiste vê a imagem travada. Um pouco acima da
+# espera do ffmpeg, que depois do erro ainda demora a fechar a conexão.
+SEM_AVANCO_NO_AR = midia.ESPERA_REDE + 1
+ESTAVEL = 60             # segundos enviados para esquecer as falhas anteriores
 # Crescentes para suportar uma queda de rede sem estourar a janela da Meta.
-PAUSAS_RECONEXAO = (5, 10, 20, 30, 45)
+PAUSAS_RECONEXAO = (1, 5, 10, 20, 30, 45)
 FOLGA_FIM = 10           # diferença aceita entre o enviado e a duração
 
 
@@ -23,6 +29,7 @@ class Destino:
     janela: float | None = None
     processo: object = None
     lancamentos: int = 0
+    falhas: int = 0          # seguidas, sem um período estável entre elas
     concluido: bool = False
     desistiu: bool = False
     esteve_no_ar: bool = False
@@ -108,11 +115,17 @@ class Transmissao:
         if enviado >= MINIMO_NO_AR:
             if not destino.esteve_no_ar:
                 logging.info("%s no ar", destino.nome)
+            elif destino.caiu_em is not None:
+                logging.info("%s voltou ao ar %.0f s depois da falha", destino.nome,
+                             agora - destino.caiu_em)
             destino.esteve_no_ar = self.no_ar = True
             destino.caiu_em = None
+        if enviado >= ESTAVEL:
+            destino.falhas = 0
         fim = self._chegou_ao_fim(destino, enviado)
         if codigo is None:
-            if agora - destino.visto > SEM_AVANCO:
+            enviando = enviado >= MINIMO_NO_AR and not fim
+            if agora - destino.visto > (SEM_AVANCO_NO_AR if enviando else SEM_AVANCO):
                 destino.processo.parar()
                 if fim:  # travou só no fechamento da conexão
                     self._concluir(destino)
@@ -137,14 +150,15 @@ class Transmissao:
 
     def _falhar(self, destino, agora):
         destino.processo = None
+        destino.falhas += 1
         if destino.esteve_no_ar and destino.caiu_em is None:
             destino.caiu_em = agora
         insistir = not destino.esteve_no_ar and self.prazo is not None and agora < self.prazo
-        if destino.lancamentos > len(PAUSAS_RECONEXAO) and not insistir:
+        if destino.falhas > len(PAUSAS_RECONEXAO) and not insistir:
             destino.desistiu = True
             logging.error("%s: desisti após %d tentativas", destino.nome, destino.lancamentos)
         else:
-            pausa = min(destino.lancamentos, len(PAUSAS_RECONEXAO)) - 1
+            pausa = min(destino.falhas, len(PAUSAS_RECONEXAO)) - 1
             destino.proxima = agora + PAUSAS_RECONEXAO[pausa]
 
     def parar(self):
