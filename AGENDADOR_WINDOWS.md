@@ -156,12 +156,12 @@ Dois cliques em um item mostram o motivo completo.
 - **Uma transmissão por vez**, com limite de 60 minutos. Um vídeo cortado pelo limite fica
   como "falhou", com o motivo; a coluna **Preparo do vídeo** avisa antes.
 - **Queda de um destino:** o outro continua. A regra abaixo vale para quem já estava no ar. O programa reconecta no ponto em que a
-  transmissão está (o trecho da queda se perde), até 6 vezes seguidas, com pausas crescentes;
-  após 1 minuto estável, a contagem recomeça. Um envio que fica cerca de 6 segundos travado é
+  transmissão está (o trecho da queda se perde), com pausas crescentes de 1 a 45
+  segundos. No YouTube, ele insiste até o fim do vídeo. Um envio que fica cerca de 6 segundos travado é
   refeito logo em seguida. No
   Facebook, a mesma live só aceita reconexão por 2 a 3 minutos
   ([Meta](https://developers.facebook.com/docs/live-video-api/support)); o programa desiste
-  após 2 minutos e meio e encerra a live, sem parar o YouTube.
+  após 2 minutos e meio (ou 7 falhas seguidas, sem 1 minuto estável entre elas) e encerra a live, sem parar o YouTube.
 - **Live não encerrada:** uma faixa amarela avisa e o programa tenta de novo a cada 5 minutos.
   Confira a Página. Após 2 dias, faz uma última tentativa e desiste.
 - **Fechar o programa** com agendamentos futuros ou no ar pede confirmação. No ar, o envio e

@@ -22,7 +22,10 @@ FOLGA_FIM = 10           # diferença aceita entre o enviado e a duração
 
 @dataclass
 class Destino:
-    """`janela`: tempo máximo fora do ar depois de ter conectado (Facebook: 2 a 3 min)."""
+    """`janela`: tempo máximo fora do ar depois de ter conectado (Facebook: 2 a 3 min).
+
+    Sem janela, insiste até o fim do vídeo, se a duração for conhecida.
+    """
 
     nome: str
     url: str
@@ -153,7 +156,10 @@ class Transmissao:
         destino.falhas += 1
         if destino.esteve_no_ar and destino.caiu_em is None:
             destino.caiu_em = agora
-        insistir = not destino.esteve_no_ar and self.prazo is not None and agora < self.prazo
+        if destino.esteve_no_ar:  # sem janela (YouTube), tenta até o fim do vídeo
+            insistir = destino.janela is None and bool(self.duracao)
+        else:
+            insistir = self.prazo is not None and agora < self.prazo
         if destino.falhas > len(PAUSAS_RECONEXAO) and not insistir:
             destino.desistiu = True
             logging.error("%s: desisti após %d tentativas", destino.nome, destino.lancamentos)

@@ -282,6 +282,28 @@ class TesteTransmissao(unittest.TestCase):
         self.passo(4, ativos=("YouTube",))
         self.assertEqual(len(self.processos["Facebook"]), 2)
 
+    def test_youtube_insiste_ate_o_fim_do_video(self):
+        self.t.duracao = 1200
+        self.t.tick()
+        self.passo(20)
+        for _ in range(600):  # dez minutos sem internet
+            for nome in self.processos:
+                if self.processos[nome][-1].fim is None:
+                    self.terminar(nome, 1)
+            self.passo(1, ativos=())
+        youtube, facebook = self.t.destinos
+        self.assertTrue(facebook.desistiu)
+        self.assertFalse(youtube.desistiu)
+        self.assertGreater(youtube.lancamentos, len(tx.PAUSAS_RECONEXAO) + 1)
+        self.passo(60, ativos=("YouTube",))
+        self.assertAlmostEqual(self.processos["YouTube"][-1].posicao, 640, delta=45)
+        self.terminar("YouTube", 1)
+        for _ in range(700):  # não volta mais: termina com o vídeo
+            if self.processos["YouTube"][-1].fim is None:
+                self.terminar("YouTube", 1)
+            self.passo(1, ativos=())
+        self.assertTrue(self.t.terminada)
+
     def test_quedas_espacadas_nao_esgotam_as_tentativas(self):
         self.t.duracao = None
         self.t.tick()
